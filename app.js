@@ -51,7 +51,8 @@
       ...(window.MITRA_CORPUS_CONVERSATIONS || [])
     ].map(c => ({
       ...c,
-      speakerFixedIds: {},
+      allScenes: c.scenes,       // 분석 원본. scenes 는 화자 확인 결과로 다시 만든다
+      speakerAssign: {},         // { [utteranceId]: 'me' | 'other' | 'unsure' }
       intentText: c.defaultIntent
     })),
     activeConvId: null,
@@ -92,6 +93,42 @@
 
   let toastTimer = null;
   let lastDeckScrollTops = [0, 0, 0];
+
+  // 'blocked': 상대의 방어·중단이 뒤따른 지점 / 'look': 말 겹침·침묵만 감지된 순간
+  function isBlocked(sc) { return sc.severity !== 'look'; }
+  function hasBlocked(conv) { return conv.scenes.some(isBlocked); }
+  function pointName(conv) { return hasBlocked(conv) ? '막힌 지점' : '살펴볼 순간'; }
+  function anchorLineFor(sc) {
+    const g = sc.graph || {};
+    if (g.anchorText) return g.anchorText.replace(/^지점 \d+/, `지점 ${sc.index}`);
+    return `지점 ${sc.index} · ${sc.stamp} — ${sc.mineText}`;
+  }
+  function pendingSpeakers(conv) {
+    return conv.utterances.filter(u => u.speaker === 'unknown' && !conv.speakerAssign[u.id]);
+  }
+  function resolvedSpeaker(conv, u) {
+    return u.speaker === 'unknown' ? (conv.speakerAssign[u.id] || 'unconfirmed') : u.speaker;
+  }
+  // '상대'·'모름'으로 지정한 발화는 내 막힌 지점에서 뺀다
+  function applySpeakerAssignments(conv) {
+    const notMine = new Set(conv.utterances
+      .filter(u => u.speaker === 'unknown' && conv.speakerAssign[u.id] !== 'me')
+      .map(u => u.at));
+    conv.speakerChanged = notMine.size > 0;
+    conv.scenes = conv.allScenes.filter(s => !notMine.has(s.stamp)).map((s, i) => ({ ...s, index: i + 1 }));
+    conv.dialogueTurns = conv.dialogueTurns.map(t => {
+      const n = conv.scenes.findIndex(s => s.stamp === t.at);
+      const { sceneIdx, ...turn } = t;
+      return n >= 0 ? { ...turn, sceneIdx: n } : turn;
+    });
+  }
+  function getSourceList(conv) {
+    const all = conv.scenes.flatMap(s => getScenePrinciples(s).map(x => x.source));
+    return Array.from(new Set(all));
+  }
+  function isReviewDone(conv) {
+    return conv.scenes.length > 0 && getVisitedCount(conv) >= conv.scenes.length;
+  }
 
   function activeConv() {
     return state.conversations.find(c => c.id === state.activeConvId) || state.conversations[0];
@@ -252,10 +289,10 @@
       duration: conv.duration,
       chapterCount: conv.chapters.length,
       redactedUtterances: conv.utterances.map(u => {
-        const fixed = !!conv.speakerFixedIds[u.id];
+        const who = resolvedSpeaker(conv, u);
         const match = (u.speakerLabel || '').match(/([A-Z])$/);
         return {
-          speaker: (u.speaker === 'me' || fixed) ? 'me' : (u.speaker === 'unknown' ? 'unconfirmed' : `person_${match ? match[1] : 'A'}`),
+          speaker: who === 'other' ? `person_${match ? match[1] : 'B'}` : who,
           startMs: u.startMs,
           text: u.maskedText
         };
@@ -286,7 +323,7 @@
       relation: conv.relation,
       chapterCount: conv.chapters.length,
       totalTurnCount: conv.totalTurnCount || conv.dialogueTurns.length,
-      speakingShare: rep.speakingShare || null,
+      speakingShare: conv.speakerChanged ? null : (rep.speakingShare || null),
       prosody: {
         pauseMs: conv.prosody.pauseMs,
         speechRateSylPerSec: conv.prosody.speechRateSylPerSec,
@@ -299,10 +336,10 @@
       savedAlternatives: savedCustom,
       strengths: rep.strengths || [],
       turningPoints: conv.scenes.map(s => ({
-        index: s.index, at: s.stamp, title: s.title, mine: s.mineLabel, suggest: s.suggestLabel, source: s.sourceShort
+        index: s.index, kind: isBlocked(s) ? 'blocked' : 'look', at: s.stamp, title: s.title, mine: s.mineLabel, suggest: s.suggestLabel, source: s.sourceShort
       })),
       nextExperiment: rep.nextExperiment || '',
-      sources: Array.from(new Set(conv.scenes.map(s => s.sourceFull)))
+      sources: getSourceList(conv)
     };
   }
 
@@ -317,10 +354,10 @@
       `[MITRA 대화 종합 리포트] ${conv.label} (${conv.duration} · ${conv.relation})`,
       '',
       `요약: ${rep.headline}`,
-      `발화 균형: 나 ${rep.speakingShare.mePct}% / 상대 ${rep.speakingShare.otherPct}%`,
+      conv.speakerChanged ? '발화 균형: 화자 지정이 바뀌어 다시 분석 필요' : `발화 균형: 나 ${rep.speakingShare.mePct}% / 상대 ${rep.speakingShare.otherPct}%`,
       `대화 호흡: 최대 침묵 ${conv.prosody.pauseLabel} · 말 속도 ${conv.prosody.rateLabel} · 말 겹침 ${conv.prosody.overlapLabel}`,
       '',
-      `내 의도: ${conv.intentText}`,
+      `내 의도: ${conv.intentText || '아직 적지 않음'}`,
       `[추정] 상대에게 들렸을 인상: ${rep.perceivedImpact}`,
       altLine,
       '',
@@ -365,6 +402,8 @@
   function openConversation(convId, initialMode, fromScreen = 'home') {
     const conv = state.conversations.find(c => c.id === convId);
     if (!conv) return;
+    ['verify:' + conv.id, `review:${conv.id}:flow`, `review:${conv.id}:report`].forEach(k => delete scrollMemory[k]);
+    if ((lastViewKey || '').includes(conv.id)) lastViewKey = null;
     state.activeConvId = conv.id;
     state.returnScreen = fromScreen || 'home';
     state.sceneIdx = 0;
@@ -406,7 +445,14 @@
     return state.deckPage === 0 ? 33 : (state.deckPage === 1 ? 66 : 100);
   }
 
+  function guideMessage(conv) {
+    if (isReviewDone(conv)) return '모두 확인했어요';
+    return hasBlocked(conv) ? '빨간 테두리 발화를 눌러 원칙과 표현 보기' : '표시된 발화를 눌러 원칙과 표현 보기';
+  }
+
   function updateVisitedDOM(conv) {
+    const msg = document.getElementById('v2-guide-msg');
+    if (msg) msg.textContent = guideMessage(conv);
     const badge = document.getElementById('v2-visited-badge');
     const reportBtn = document.getElementById('v2-all-done-report');
     const count = getVisitedCount(conv);
@@ -433,7 +479,7 @@
     const principles = getScenePrinciples(sc);
     const standardText = getSceneStandardScript(sc);
     const personalText = getScenePersonalScript(sc);
-    const anchorLine = g.anchorText || `지점 ${sc.index} · ${sc.stamp} — ${sc.mineText}`;
+    const anchorLine = anchorLineFor(sc);
 
     const titleEl = document.getElementById('v2-principles-title');
     const anchorEl = document.getElementById('v2-anchor-quote');
@@ -448,7 +494,12 @@
     const saveNotice = document.getElementById('deck-save-notice');
 
     if (titleEl) titleEl.innerHTML = `이 지점에서 적용할<br/>원칙 ${principles.length}가지`;
-    if (anchorEl) anchorEl.textContent = anchorLine;
+    if (anchorEl) {
+      anchorEl.textContent = anchorLine;
+      anchorEl.classList.toggle('is-look', !isBlocked(sc));
+    }
+    const reasonEl = document.getElementById('v2-reason');
+    if (reasonEl) reasonEl.textContent = `왜 골랐나 [추정] · ${g.takeawayNote || ''}`;
     if (listEl) {
       listEl.innerHTML = principles.map((p, i) => `
         <article class="v2-paper-card">
@@ -479,6 +530,10 @@
     lastDeckScrollTops[2] = 0;
   }
 
+  function syncDeckInert() {
+    document.querySelectorAll('.v2-deck-page').forEach((el, i) => { el.inert = i !== state.deckPage; });
+  }
+
   function goToDeckPage(targetPage, animateSheen = true) {
     const conv = activeConv();
     const sc = activeScene(conv);
@@ -494,6 +549,7 @@
     }
 
     track.style.transform = `translateX(-${target * 33.333333}%)`;
+    syncDeckInert();
 
     if (animateSheen && dir !== 0) {
       const sheen = document.getElementById('deck-turn-sheen');
@@ -530,7 +586,7 @@
       const isPrinciples = target === 1;
       if (dotPrinciples) dotPrinciples.classList.toggle('is-active', isPrinciples);
       if (dotExamples) dotExamples.classList.toggle('is-active', !isPrinciples);
-      if (hint) hint.textContent = isPrinciples ? '다음: 구체적인 표현 예시' : '다른 문제 지점 보기';
+      if (hint) hint.textContent = isPrinciples ? '다음: 구체적인 표현 예시' : '대화 그래프로 돌아가기';
       if (prevBtn) {
         prevBtn.disabled = false;
         prevBtn.setAttribute('aria-label', isPrinciples ? '대화 그래프로 돌아가기' : '적용할 원칙으로 돌아가기');
@@ -590,6 +646,7 @@
     const nudgeNote = hero
       ? (hero.status === 'needs_verify'
           ? '약 1분 확인 후 대화 그래프로 이동'
+          : isReviewDone(hero) ? '오늘은 여기까지 해도 충분해요'
           : `빨간 테두리 발화 ${hero.scenes.length}곳 · 원칙 + 표현 예시 + 리포트`)
       : '';
 
@@ -600,7 +657,7 @@
             ${hero ? `
               <section class="editorial-card" style="padding: 22px 20px 20px; gap: 14px;" aria-label="오늘 돌아볼 대화">
                 <div class="row-between">
-                  <span class="m-label-accent">오늘 돌아볼 대화</span>
+                  <span class="m-label-accent">${isReviewDone(hero) ? '오늘 복기 완료 ✓' : '오늘 돌아볼 대화'}</span>
                   <span class="m-mono" style="color: var(--ink-muted);">${hero.recordedAt} · ${hero.duration}</span>
                 </div>
                 <div class="stack-xs" style="gap: 5px;">
@@ -608,7 +665,7 @@
                   <p class="m-ui m-keep" style="color: var(--ink-secondary); margin: 0;">${escHtml(hero.relation)} · ${escHtml(hero.statusDetail)}</p>
                 </div>
                 <button type="button" class="btn-primary-pill" data-act="open-conv" data-id="${hero.id}">
-                  ${hero.status === 'needs_verify' ? '1분 확인하고 그래프 보기' : '대화 그래프 보기'}
+                  ${hero.status === 'needs_verify' ? '1분 확인하고 그래프 보기' : (isReviewDone(hero) ? '다시 보기' : '대화 그래프 보기')}
                 </button>
                 <p class="hero-nudge">${escHtml(nudgeNote)}</p>
               </section>
@@ -623,7 +680,7 @@
                 ${rest.map(c => {
                   const isVerify = c.status === 'needs_verify';
                   const isReady = c.status === 'ready';
-                  const actionLabel = isVerify ? '1분 확인' : (isReady ? '복기' : '리포트');
+                  const actionLabel = isReviewDone(c) ? '완료 ✓' : isVerify ? '1분 확인' : (isReady ? '복기' : '리포트');
                   return `
                     <button type="button" class="log-entry" data-act="open-conv" data-id="${c.id}">
                       <div class="stack-xs" style="min-width: 0; gap: 2px;">
@@ -653,7 +710,7 @@
                     <div class="filter-bar-plain">
                       <div class="filter-scroll" role="tablist" aria-label="주제 필터">
                         ${corpusTopics.map(tp => `
-                          <button type="button" class="filter-underline-tab ${state.corpusTopicFilter === tp ? 'is-active' : ''}" data-act="corpus-topic" data-val="${escHtml(tp)}">${escHtml(tp)}</button>
+                          <button type="button" role="tab" aria-selected="${state.corpusTopicFilter === tp}" class="filter-underline-tab ${state.corpusTopicFilter === tp ? 'is-active' : ''}" data-act="corpus-topic" data-val="${escHtml(tp)}">${escHtml(tp)}</button>
                         `).join('')}
                       </div>
                     </div>
@@ -762,7 +819,7 @@
                 </div>
                 ${selectedDay ? `
                   <div class="rhythm-readout-plain">
-                    <span class="m-keep">${selectedDay.date}(${selectedDay.day}) · ${escHtml(selectedDay.note)}</span>
+                    <span class="m-keep">${selectedDay.date}(${selectedDay.day}) · ${escHtml(selectedDay.isToday && state.conversations.some(c => c.id === 'persuasion_deadline' && isReviewDone(c)) ? selectedDay.note.replace('복기 대기', '복기 완료') : selectedDay.note)}</span>
                     <span class="m-mono" style="color:var(--accent-forest);font-weight:700;white-space:nowrap;">${selectedDay.count}회</span>
                   </div>
                 ` : ''}
@@ -772,8 +829,8 @@
             <section class="stack-xs" style="gap: 8px;" aria-label="대화별 종합 리포트">
               <div class="filter-bar-plain">
                 <div class="filter-scroll" role="tablist" aria-label="리포트 필터">
-                  <button type="button" class="filter-underline-tab ${state.reportListFilter === 'showcase' ? 'is-active' : ''}" data-act="report-list-filter" data-val="showcase">내 대화 (${showcase.length})</button>
-                  <button type="button" class="filter-underline-tab ${state.reportListFilter === 'all' ? 'is-active' : ''}" data-act="report-list-filter" data-val="all">전체 (${state.conversations.length})</button>
+                  <button type="button" role="tab" aria-selected="${state.reportListFilter === 'showcase'}" class="filter-underline-tab ${state.reportListFilter === 'showcase' ? 'is-active' : ''}" data-act="report-list-filter" data-val="showcase">내 대화 (${showcase.length})</button>
+                  <button type="button" role="tab" aria-selected="${state.reportListFilter === 'all'}" class="filter-underline-tab ${state.reportListFilter === 'all' ? 'is-active' : ''}" data-act="report-list-filter" data-val="all">전체 (${state.conversations.length})</button>
                 </div>
                 <button type="button" class="text-action-btn" data-act="open-json" data-tab="all-reports">${ICONS.code} JSON</button>
               </div>
@@ -803,7 +860,7 @@
   /* ---------------- Optional Verify Screen (S2) ---------------- */
   function viewVerify() {
     const conv = activeConv();
-    const unknownCount = conv.utterances.filter(u => u.speaker === 'unknown' && !conv.speakerFixedIds[u.id]).length;
+    const unknownCount = pendingSpeakers(conv).length;
     const showRaw = state.deIdRevealed;
     const visibleRows = state.verifyShowAll
       ? conv.utterances
@@ -848,7 +905,7 @@
             <section class="editorial-card" style="padding: 16px 18px 8px; gap: 6px;" aria-label="화자 확인 목록">
               <div class="row-between" style="padding-bottom: 6px;">
                 <span class="m-label" style="color: ${unknownCount > 0 ? 'var(--accent-forest)' : 'var(--ink-muted)'};">
-                  ${unknownCount > 0 ? `화자 확인 ${unknownCount}건 남음` : '모두 확인됨'}
+                  ${unknownCount > 0 ? `누가 한 말인가요? ${unknownCount}건 남음` : '모두 확인됨'}
                 </span>
                 <button type="button" class="text-action-btn" id="hold-reveal-btn">
                   ${showRaw ? '손 떼면 가림' : '길게 눌러 원문 대조'}
@@ -856,16 +913,18 @@
               </div>
               <div>
                 ${visibleRows.map(u => {
-                  const fixed = !!conv.speakerFixedIds[u.id];
-                  const isUnknown = u.speaker === 'unknown' && !fixed;
-                  const spkLabel = fixed ? '나' : (u.speaker === 'other' && showRaw ? '상대' : u.speakerLabel);
+                  const picked = conv.speakerAssign[u.id];
+                  const isUnknown = u.speaker === 'unknown' && !picked;
+                  const spkLabel = u.speaker === 'other' && showRaw ? '상대' : u.speakerLabel;
                   return `
-                    <article class="triage-item ${isUnknown ? 'is-unknown' : ''}">
+                    <article id="utt-${u.id}" class="triage-item ${isUnknown ? 'is-unknown' : ''}">
                       <div class="row-between">
                         ${u.speaker === 'unknown' ? `
-                          <button type="button" class="speaker-btn" data-act="fix-speaker" data-uid="${u.id}">
-                            ${fixed ? '나로 교정됨' : "확인 필요 · '나'로 지정"}
-                          </button>
+                          <div class="speaker-pick" role="group" aria-label="${u.at} 발화의 화자">
+                            ${[['me', '나'], ['other', '상대'], ['unsure', '모름']].map(([v, l]) => `
+                              <button type="button" class="speaker-opt" data-act="fix-speaker" data-uid="${u.id}" data-val="${v}" aria-pressed="${picked === v}">${l}</button>
+                            `).join('')}
+                          </div>
                         ` : `<span class="speaker-text ${u.speaker === 'me' ? 'is-me' : ''}">${escHtml(spkLabel)}</span>`}
                         <span class="m-mono" style="color: var(--ink-muted);">${u.at}</span>
                       </div>
@@ -884,7 +943,7 @@
         </div>
 
         <div class="slim-footer">
-          <button type="button" class="btn-primary-pill" data-act="finish-verify">확인 완료 · 흐름도 보기</button>
+          <button type="button" class="btn-primary-pill" data-act="finish-verify">${unknownCount > 0 ? `화자 ${unknownCount}건 확인하기` : '확인 완료 · 흐름도 보기'}</button>
         </div>
       </div>
     `;
@@ -966,18 +1025,19 @@
     const totalProblems = conv.scenes.length;
     const place = (conv.scenes[0] && conv.scenes[0].graph && conv.scenes[0].graph.scenePlace) || conv.relation;
     const { nodes, endLabel } = buildV2GraphNodes(conv);
-    const anchorLine = g.anchorText || `지점 ${sc.index} · ${sc.stamp} — ${sc.mineText}`;
+    const anchorLine = anchorLineFor(sc);
 
+    const connKind = n => n.kind === 'problem' && !isBlocked(conv.scenes[n.sceneIdx]) ? 'paper' : n.kind;
     const graphHtml = nodes.map((n, idx) => {
-      const conn = idx > 0 ? renderV2ConnSvg(nodes[idx - 1].kind, n.kind) : '';
+      const conn = idx > 0 ? renderV2ConnSvg(connKind(nodes[idx - 1]), connKind(n)) : '';
       if (n.kind === 'problem') {
         const ps = conv.scenes[n.sceneIdx];
         const pg = (ps && ps.graph) || {};
         const isVis = ps ? !!visitedMap[ps.id] : false;
         return `${conn}
-          <button id="problem-${ps.index}" type="button" class="v2-problem-card${isVis ? ' is-visited' : ''}" data-act="v2-open-problem" data-idx="${n.sceneIdx}">
+          <button id="problem-${ps.index}" type="button" class="v2-problem-card${isBlocked(ps) ? '' : ' is-look'}${isVis ? ' is-visited' : ''}" data-act="v2-open-problem" data-idx="${n.sceneIdx}">
             <div class="v2-card-row">
-              <span class="v2-problem-kicker">● 막힌 지점 ${ps.index} · 나의 발화</span>
+              <span class="v2-problem-kicker">${isBlocked(ps) ? '● 막힌 지점' : '○ 살펴볼 순간'} ${ps.index} · 나의 발화</span>
               <span class="v2-card-time tnum">${escHtml(ps.stamp)}</span>
             </div>
             <p class="v2-card-quote">${renderRedHighlightedQuote(ps.mineText, pg.highlightPhrase)}</p>
@@ -1007,11 +1067,11 @@
           <div id="deck-turn-sheen" class="v2-turn-sheen" aria-hidden="true"></div>
 
           <div id="deck-track" class="v2-deck-track" style="transform: translateX(-${page * 33.333333}%);">
-            <!-- SCREEN 1: 대화 그래프 (빨간 테두리 문제 지점 선택) -->
+            <!-- SCREEN 1: 대화 그래프 (막힌 지점 선택) -->
             <section id="graphPage" class="v2-deck-page" aria-label="대화 그래프: 빨간 테두리 발화 선택">
               <div class="v2-page-head">
-                <h2 class="v2-page-title">어디서 대화가 막혔을까</h2>
-                <p class="v2-page-sub tnum">${escHtml(place)} · 문제 지점 ${totalProblems}곳</p>
+                <h2 class="v2-page-title">${hasBlocked(conv) ? '어디서 대화가 막혔을까' : '크게 막힌 곳은 없었어요'}</h2>
+                <p class="v2-page-sub tnum">${escHtml(place)} · ${pointName(conv)} ${totalProblems}곳</p>
               </div>
               <div class="v2-page-content">
                 ${graphHtml}
@@ -1023,7 +1083,8 @@
             <section id="principlesPage" class="v2-deck-page" aria-label="선택한 지점의 적용할 원칙">
               <div class="v2-page-head">
                 <h2 id="v2-principles-title" class="v2-page-title">이 지점에서 적용할<br/>원칙 ${principles.length}가지</h2>
-                <p id="v2-anchor-quote" class="v2-anchor-note">${escHtml(anchorLine)}</p>
+                <p id="v2-anchor-quote" class="v2-anchor-note${isBlocked(sc) ? '' : ' is-look'}">${escHtml(anchorLine)}</p>
+                <p id="v2-reason" class="v2-reason">왜 골랐나 [추정] · ${escHtml(g.takeawayNote || '')}</p>
               </div>
               <div id="v2-principles-list" class="v2-page-content is-centered v2-stack-gap">
                 ${principles.map((p, i) => `
@@ -1085,11 +1146,11 @@
         <footer class="v2-bottom-nav">
           <div id="v2-graph-guide" class="v2-graph-guide${page === 0 ? '' : ' is-hidden'}">
             <div class="v2-guide-text">
-              <span class="v2-red-dot" aria-hidden="true"></span>
-              <span>빨간 테두리 발화를 눌러 원칙과 표현 보기</span>
+              <span class="v2-red-dot${hasBlocked(conv) ? '' : ' is-look'}" aria-hidden="true"></span>
+              <span id="v2-guide-msg">${guideMessage(conv)}</span>
             </div>
             <div class="v2-guide-right">
-              <span id="v2-visited-badge" class="v2-visited-badge tnum">${visitedCount} / ${totalProblems} 확인</span>
+              <span id="v2-visited-badge" class="v2-visited-badge${hasBlocked(conv) ? '' : ' is-look'} tnum">${visitedCount} / ${totalProblems} 확인</span>
               <button id="v2-all-done-report" type="button" class="v2-text-btn is-solid${visitedCount >= totalProblems ? '' : ' is-hidden'}" data-act="open-inline-report">리포트 →</button>
             </div>
           </div>
@@ -1105,7 +1166,7 @@
                 <span id="dot-principles" class="v2-sub-dot${isPrinciples ? ' is-active' : ''}"></span>
                 <span id="dot-examples" class="v2-sub-dot${!isPrinciples ? ' is-active' : ''}"></span>
               </div>
-              <span id="deck-next-hint" class="v2-next-hint">${isPrinciples ? '다음: 구체적인 표현 예시' : '다른 문제 지점 보기'}</span>
+              <span id="deck-next-hint" class="v2-next-hint">${isPrinciples ? '다음: 구체적인 표현 예시' : '대화 그래프로 돌아가기'}</span>
             </div>
             <button id="deck-next-btn" type="button" class="v2-nav-arrow is-primary" data-act="deck-next" aria-label="${isPrinciples ? '구체적인 표현 예시 보기' : '대화 그래프로 돌아가기'}">
               <svg id="next-icon-arrow" class="${isPrinciples ? '' : 'is-hidden'}" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -1129,7 +1190,7 @@
     const safeArcIdx = Math.min(Math.max(0, state.selectedArcIdx || 0), Math.max(0, arc.length - 1));
     const activeArc = arc[safeArcIdx];
     const activeCh = activeArc ? conv.chapters.find(c => c.id === activeArc.chId) : null;
-    const sources = Array.from(new Set(conv.scenes.map(s => s.sourceFull)));
+    const sources = getSourceList(conv);
     const arcHeight = (lvl) => lvl === 3 ? 62 : (lvl === 2 ? 42 : 24);
     const sec = state.reportSections || { intent: false, export: false };
     const savedCustom = getSavedCustomForConv(conv);
@@ -1144,7 +1205,7 @@
             </div>
             <h2 class="report-headline">${escHtml(rep.headline)}</h2>
             <p class="m-body" style="color: var(--ink-secondary);">${escHtml(rep.summary)}</p>
-            <div class="stack-xs" style="gap: 6px; padding-top: 2px;">
+            ${conv.speakerChanged ? `<p class="m-micro" style="color: var(--ink-secondary);">화자 지정이 바뀌었어요. 발화 균형과 요약은 다시 분석해야 정확해요.</p>` : `<div class="stack-xs" style="gap: 6px; padding-top: 2px;">
               <div class="row-between" style="font-size: 12px; color: var(--ink-secondary);">
                 <span>발화 균형 · 나 ${rep.speakingShare.mePct}%</span>
                 <span>상대 ${rep.speakingShare.otherPct}%</span>
@@ -1152,7 +1213,7 @@
               <div class="share-bar-track" role="img" aria-label="나 ${rep.speakingShare.mePct}% 상대 ${rep.speakingShare.otherPct}%">
                 <span class="share-bar-me" style="width:${rep.speakingShare.mePct}%;"></span>
               </div>
-            </div>
+            </div>`}
             <div class="metric-strip">
               <div class="metric-cell">
                 <span class="m-label">최대 침묵</span>
@@ -1171,16 +1232,16 @@
 
           <section id="report-problems-section" class="editorial-card" style="gap: 10px;" aria-label="막힌 지점 요약">
             <div class="row-between">
-              <h3 class="m-section-title">막힌 지점 (${conv.scenes.length})</h3>
+              <h3 class="m-section-title">${pointName(conv)} (${conv.scenes.length})</h3>
               <span class="m-micro" style="color: var(--ink-muted);">탭해 원칙·표현 보기</span>
             </div>
             <div class="stack-xs" style="gap: 0;">
               ${conv.scenes.map((s, i) => {
                 const sg = s.graph || {};
                 return `
-                  <button type="button" class="report-problem-row" data-act="jump-problem-from-report" data-idx="${i}">
+                  <button type="button" class="report-problem-row${isBlocked(s) ? '' : ' is-look'}" data-act="jump-problem-from-report" data-idx="${i}">
                     <div class="row-between" style="width: 100%;">
-                      <span class="m-mono" style="color: var(--v2-alert-red); font-weight: 700;">지점 0${s.index} · ${escHtml(s.stamp)}</span>
+                      <span class="m-mono report-problem-stamp">지점 0${s.index} · ${escHtml(s.stamp)}</span>
                       <span class="report-problem-cta">원칙 보기 →</span>
                     </div>
                     <p class="report-problem-quote">${renderRedHighlightedQuote(s.mineText, sg.highlightPhrase)}</p>
@@ -1248,15 +1309,15 @@
               <button type="button" class="accordion-trigger" data-act="toggle-report-section" data-sec="intent" aria-expanded="${sec.intent}">
                 <div class="accordion-trigger-meta">
                   <span class="accordion-title">내 의도와 [추정] 인상 대조</span>
-                  <span class="accordion-sub">${escHtml(conv.intentText)}</span>
+                  <span class="accordion-sub">${escHtml(conv.intentText || '그때 어떤 마음이었나요?')}</span>
                 </div>
                 <span class="accordion-chevron">${sec.intent ? ICONS.chevronUp : ICONS.chevronDown}</span>
               </button>
               ${sec.intent ? `
                 <div class="accordion-body">
                   <div class="stack-xs">
-                    <span class="detail-label">내가 적은 당시 의도</span>
-                    <span class="detail-value is-strong">${escHtml(conv.intentText)}</span>
+                    <label for="intent-box" class="detail-label">내가 적은 당시 의도</label>
+                    <input id="intent-box" type="text" class="mitra-input" placeholder="그때 어떤 마음이었나요?" value="${escHtml(conv.intentText)}" />
                   </div>
                   <div class="stack-xs">
                     <span class="detail-label">[추정] 상대에게 들렸을 인상</span>
@@ -1306,12 +1367,12 @@
     const subBar = `
       <div class="underline-subbar">
         <div class="underline-tabs" role="tablist" aria-label="복기 보기 방식">
-          <button type="button" class="underline-tab ${mode === 'flow' ? 'is-active' : ''}" data-act="set-review-mode" data-mode="flow">흐름도</button>
-          <button type="button" class="underline-tab ${mode === 'report' ? 'is-active' : ''}" data-act="set-review-mode" data-mode="report">리포트</button>
+          <button type="button" role="tab" aria-selected="${mode === 'flow'}" class="underline-tab ${mode === 'flow' ? 'is-active' : ''}" data-act="set-review-mode" data-mode="flow">흐름도</button>
+          <button type="button" role="tab" aria-selected="${mode === 'report'}" class="underline-tab ${mode === 'report' ? 'is-active' : ''}" data-act="set-review-mode" data-mode="report">리포트</button>
         </div>
         ${mode === 'flow'
           ? `<span id="v2-top-status" class="m-micro tnum" style="align-self:center;color:var(--ink-muted);font-weight:700;white-space:nowrap;">${escHtml(getV2StatusLabel(sc, state.deckPage))}</span>`
-          : `<button type="button" class="text-action-btn is-accent" data-act="scroll-to-problems">문제 지점 ${conv.scenes.length}곳 ↓</button>`}
+          : `<button type="button" class="text-action-btn is-accent" data-act="scroll-to-problems">${pointName(conv)} ${conv.scenes.length}곳 ↓</button>`}
       </div>
     `;
 
@@ -1383,9 +1444,30 @@
     `;
   }
 
+  // 다시 그려도 보던 위치와 포커스를 지킨다
+  const scrollMemory = {};
+  let lastViewKey = null;
+  function viewKey() {
+    if (state.screen === 'verify') return `verify:${state.activeConvId}`;
+    if (state.screen === 'review') return `review:${state.activeConvId}:${state.reviewMode}`;
+    return state.screen;
+  }
+  function focusSelector(el) {
+    if (!el || el === document.body) return null;
+    if (el.id) return `#${CSS.escape(el.id)}`;
+    if (!el.dataset || !el.dataset.act) return null;
+    return Object.entries(el.dataset).map(([k, v]) =>
+      `[data-${k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${CSS.escape(v)}"]`).join('');
+  }
+
   function render() {
     document.body.setAttribute('data-theme', state.theme);
     const root = document.getElementById('mitra-shell');
+    const prevArea = root.querySelector('.app-scroll-area');
+    const prevFilter = root.querySelector('.filter-scroll');
+    if (lastViewKey && prevArea) scrollMemory[lastViewKey] = { top: prevArea.scrollTop, left: prevFilter ? prevFilter.scrollLeft : 0 };
+    const sameView = lastViewKey === viewKey();
+    const focusSel = sameView && root.contains(document.activeElement) ? focusSelector(document.activeElement) : null;
 
     const prevPages = root.querySelectorAll('.v2-deck-page');
     if (prevPages.length === 3) {
@@ -1421,6 +1503,19 @@
       ${state.jsonOpen ? renderJsonDrawer() : ''}
       ${state.toastMsg ? `<div class="app-toast" role="status">${escHtml(state.toastMsg)}</div>` : ''}
     `;
+
+    if (sameView) root.querySelectorAll('.app-view').forEach(el => el.classList.add('is-static'));
+    lastViewKey = viewKey();
+    const mem = scrollMemory[lastViewKey];
+    const area = root.querySelector('.app-scroll-area');
+    if (mem && area) {
+      area.scrollTop = mem.top;
+      const filter = root.querySelector('.filter-scroll');
+      if (filter) filter.scrollLeft = mem.left;
+    }
+    const focusEl = focusSel && root.querySelector(focusSel);
+    if (focusEl) focusEl.focus({ preventScroll: true });
+    syncDeckInert();
 
     const nextPages = root.querySelectorAll('.v2-deck-page');
     if (nextPages.length === 3) {
@@ -1528,14 +1623,23 @@
       render();
     } else if (act === 'fix-speaker') {
       const conv = activeConv();
-      const uid = target.dataset.uid;
-      conv.speakerFixedIds[uid] = !conv.speakerFixedIds[uid];
+      conv.speakerAssign[target.dataset.uid] = target.dataset.val;
       render();
     } else if (act === 'finish-verify') {
       const conv = activeConv();
+      const pending = pendingSpeakers(conv);
+      if (pending.length) {
+        const row = document.getElementById(`utt-${pending[0].id}`);
+        if (row) {
+          row.scrollIntoView({ block: 'center' });
+          row.querySelector('.speaker-opt').focus();
+        }
+        return;
+      }
+      applySpeakerAssignments(conv);
       if (conv.status === 'needs_verify') {
         conv.status = 'ready';
-        conv.statusDetail = `${conv.duration} · ${conv.chapters.length}장 · 문제 지점 ${conv.scenes.length}곳`;
+        conv.statusDetail = `${conv.duration} · ${conv.chapters.length}장 · ${pointName(conv)} ${conv.scenes.length}곳`;
       }
       state.deIdRevealed = false;
       state.reviewMode = 'flow';

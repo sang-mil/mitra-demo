@@ -7,19 +7,19 @@ window.MITRA_DATA = {
       id: 'persuasion_deadline',
       label: '마감 2주 전, 기능 추가 설득',
       status: 'ready',
-      statusDetail: '14:30 · 3장 · 문제 지점 2곳',
-      sessionId: 'ses_20261230_1512',
-      recordedAt: '15:12',
+      statusDetail: '14:30 · 3장 · 막힌 지점 2곳',
+      sessionId: 'ses_20261230_1510',
+      recordedAt: '15:10',
       duration: '14:30',
       relation: '친한 동기',
       summary: '학교 앞 카페에서 공모전 마감 2주 전 새 기능 추가 제안을 두고 부딪힌 대화',
       expiresIn: '23:18',
-      graphEndLabel: '설득 실패 · 대화 종료',
+      graphEndLabel: '설득이 멈춘 지점',
       graphNodes: [
         {
           kind: 'paper',
           kicker: '상대의 제안 · [인물 A]',
-          time: '15:12:04',
+          time: '02:04',
           quote: '“채팅이랑 커뮤니티도 같이 넣으면 심사위원이 훨씬 좋아하지 않을까?”',
           meta: '상태 (추정): 결과물을 잘 만들고 싶은 의욕'
         },
@@ -27,17 +27,17 @@ window.MITRA_DATA = {
         {
           kind: 'muted',
           kicker: '상대 반응 · [인물 A]',
-          time: '15:12:25',
+          time: '02:25',
           quote: '“…잘해보자고 아이디어 낸 건데 왜 그렇게 말해? 됐어, 그냥 네 맘대로 해.”',
           meta: '멈춤 2.1초 · 자존심 방어'
         },
         { kind: 'problem', sceneIdx: 1 },
         {
           kind: 'muted',
-          kicker: '최종 반응 · 대화 단절',
-          time: '15:12:43',
+          kicker: '상대 반응 · [인물 A]',
+          time: '02:43',
           quote: '“알았다고. 더 얘기할 필요 없겠네.”',
-          meta: '대화 종료 · 관계 냉각'
+          meta: '멈춤 2.6초 · 설득 중단'
         }
       ],
       redactions: [
@@ -45,17 +45,17 @@ window.MITRA_DATA = {
         { raw: '공모전 카페', masked: '[장소 일반화]', kind: '장소' }
       ],
       utterances: [
-        { id: 'p1', at: '15:12:04', startMs: 124000, speaker: 'other', speakerLabel: '인물 A', hasRedaction: true, rawText: '민준: 채팅이랑 커뮤니티도 같이 넣으면 심사위원이 훨씬 좋아하지 않을까?', maskedText: '[인물 A]: 채팅이랑 커뮤니티도 같이 넣으면 심사위원이 훨씬 좋아하지 않을까?' },
-        { id: 'p2', at: '15:12:14', startMs: 134000, speaker: 'me', speakerLabel: '나', hasRedaction: false, rawText: '야, 마감 2주 남은 거 몰라? 그 정도 일정 계산도 안 돼? 그거 넣으면 그냥 다 망한다니까.', maskedText: '야, 마감 2주 남은 거 몰라? 그 정도 일정 계산도 안 돼? 그거 넣으면 그냥 다 망한다니까.' },
-        { id: 'p3', at: '15:12:25', startMs: 145000, speaker: 'other', speakerLabel: '인물 A', pauseBeforeSec: 2.1, hasRedaction: false, rawText: '…잘해보자고 아이디어 낸 건데 왜 그렇게 말해? 됐어, 그냥 네 맘대로 해.', maskedText: '…잘해보자고 아이디어 낸 건데 왜 그렇게 말해? 됐어, 그냥 네 맘대로 해.' }
+        { id: 'p1', at: '02:04', startMs: 124000, speaker: 'other', speakerLabel: '인물 A', hasRedaction: true, rawText: '민준: 채팅이랑 커뮤니티도 같이 넣으면 심사위원이 훨씬 좋아하지 않을까?', maskedText: '[인물 A]: 채팅이랑 커뮤니티도 같이 넣으면 심사위원이 훨씬 좋아하지 않을까?' },
+        { id: 'p2', at: '02:14', startMs: 134000, speaker: 'me', speakerLabel: '나', hasRedaction: false, rawText: '야, 마감 2주 남은 거 몰라? 그 정도 일정 계산도 안 돼? 그거 넣으면 그냥 다 망한다니까.', maskedText: '야, 마감 2주 남은 거 몰라? 그 정도 일정 계산도 안 돼? 그거 넣으면 그냥 다 망한다니까.' },
+        { id: 'p3', at: '02:25', startMs: 145000, speaker: 'other', speakerLabel: '인물 A', pauseBeforeSec: 2.1, hasRedaction: false, rawText: '…잘해보자고 아이디어 낸 건데 왜 그렇게 말해? 됐어, 그냥 네 맘대로 해.', maskedText: '…잘해보자고 아이디어 낸 건데 왜 그렇게 말해? 됐어, 그냥 네 맘대로 해.' }
       ],
-      prosody: { pauseMs: 2100, pauseLabel: '2.1s', speechRateSylPerSec: 6.3, rateLabel: '6.3 음절/s', overlapCount: 1, overlapLabel: '1회' },
+      prosody: { pauseMs: 2600, pauseLabel: '2.6s', speechRateSylPerSec: 6.3, rateLabel: '6.3 음절/s', overlapCount: 1, overlapLabel: '1회' },
       defaultIntent: '마감 2주 전이라 핵심 기능 완성도를 지키고 싶었다.',
       chapters: [
         {
           id: 'pd_ch1',
           title: '1장 · 카페 도착과 아이디어 공유',
-          timeRange: '00:00–04:10',
+          timeRange: '00:00–02:03',
           summary: '진행 상황 확인과 새 기능 제안',
           defaultCollapsed: true,
           turnIds: ['pt_1', 'pt_2', 'pt_3']
@@ -63,35 +63,35 @@ window.MITRA_DATA = {
         {
           id: 'pd_ch2',
           title: '2장 · 일정 반박과 설득 충돌',
-          timeRange: '04:11–10:20',
+          timeRange: '02:04–02:33',
           summary: '비아냥 섞인 반문으로 대화가 닫힌 지점',
           defaultCollapsed: false,
-          turnIds: ['pt_4', 'pt_5', 'pt_6', 'pt_7']
+          turnIds: ['pt_4', 'pt_5', 'pt_6']
         },
         {
           id: 'pd_ch3',
           title: '3장 · 일반화 비난과 대화 단절',
-          timeRange: '10:21–14:30',
-          summary: '감정을 덮은 비난 뒤 대화가 종료된 구간',
+          timeRange: '02:34–14:30',
+          summary: '감정을 덮은 말 뒤 설득이 멈추고, 발표 준비로 마무리한 구간',
           defaultCollapsed: true,
-          turnIds: ['pt_8', 'pt_9', 'pt_10']
+          turnIds: ['pt_7', 'pt_8', 'pt_9', 'pt_10']
         }
       ],
       dialogueTurns: [
-        { id: 'pt_1', speaker: 'other', speakerLabel: '인물 A', at: '15:09:40', text: '핵심 화면 와이어프레임은 거의 다 잡혔네. 생각보다 깔끔하다.' },
-        { id: 'pt_2', speaker: 'me', speakerLabel: '나', at: '15:10:12', text: '응, 이제 API 붙이는 거랑 발표 자료만 남았어.' },
-        { id: 'pt_3', speaker: 'other', speakerLabel: '인물 A', at: '15:11:30', text: '근데 좀 더 임팩트 있으면 좋을 것 같은데.' },
-        { id: 'pt_4', speaker: 'other', speakerLabel: '인물 A', at: '15:12:04', text: '채팅이랑 커뮤니티도 같이 넣으면 심사위원이 훨씬 좋아하지 않을까?' },
-        { id: 'pt_5', speaker: 'me', speakerLabel: '나', at: '15:12:14', overlapLabel: '말 겹침 1회 · 0.5s', text: '야, 마감 2주 남은 거 몰라? 그 정도 일정 계산도 안 돼? 그거 넣으면 그냥 다 망한다니까.', sceneIdx: 0 },
-        { id: 'pt_6', speaker: 'other', speakerLabel: '인물 A', at: '15:12:25', pauseBeforeSec: 2.1, text: '…잘해보자고 아이디어 낸 건데 왜 그렇게 말해? 됐어, 그냥 네 맘대로 해.' },
-        { id: 'pt_7', speaker: 'me', speakerLabel: '나', at: '15:12:34', text: '화낼 일이 아니라 현실적으로 생각해 보라고. 넌 매번 범위만 넓히다가 끝을 못 내잖아.', sceneIdx: 1 },
-        { id: 'pt_8', speaker: 'other', speakerLabel: '인물 A', at: '15:12:43', pauseBeforeSec: 2.6, text: '알았다고. 더 얘기할 필요 없겠네.' },
-        { id: 'pt_9', speaker: 'me', speakerLabel: '나', at: '15:24:05', text: '응, 그래. 발표 목차는 내가 정리해 올릴게.' },
-        { id: 'pt_10', speaker: 'other', speakerLabel: '인물 A', at: '15:24:48', text: '그래, 보내줘.' }
+        { id: 'pt_1', speaker: 'other', speakerLabel: '인물 A', at: '00:02', text: '핵심 화면 와이어프레임은 거의 다 잡혔네. 생각보다 깔끔하다.' },
+        { id: 'pt_2', speaker: 'me', speakerLabel: '나', at: '00:12', text: '응, 이제 API 붙이는 거랑 발표 자료만 남았어.' },
+        { id: 'pt_3', speaker: 'other', speakerLabel: '인물 A', at: '01:30', text: '근데 좀 더 임팩트 있으면 좋을 것 같은데.' },
+        { id: 'pt_4', speaker: 'other', speakerLabel: '인물 A', at: '02:04', text: '채팅이랑 커뮤니티도 같이 넣으면 심사위원이 훨씬 좋아하지 않을까?' },
+        { id: 'pt_5', speaker: 'me', speakerLabel: '나', at: '02:14', overlapLabel: '말 겹침 1회 · 0.5s', text: '야, 마감 2주 남은 거 몰라? 그 정도 일정 계산도 안 돼? 그거 넣으면 그냥 다 망한다니까.', sceneIdx: 0 },
+        { id: 'pt_6', speaker: 'other', speakerLabel: '인물 A', at: '02:25', pauseBeforeSec: 2.1, text: '…잘해보자고 아이디어 낸 건데 왜 그렇게 말해? 됐어, 그냥 네 맘대로 해.' },
+        { id: 'pt_7', speaker: 'me', speakerLabel: '나', at: '02:34', text: '화낼 일이 아니라 현실적으로 생각해 보라고. 넌 매번 범위만 넓히다가 끝을 못 내잖아.', sceneIdx: 1 },
+        { id: 'pt_8', speaker: 'other', speakerLabel: '인물 A', at: '02:43', pauseBeforeSec: 2.6, text: '알았다고. 더 얘기할 필요 없겠네.' },
+        { id: 'pt_9', speaker: 'me', speakerLabel: '나', at: '14:05', text: '응, 그래. 발표 목차는 내가 정리해 올릴게.' },
+        { id: 'pt_10', speaker: 'other', speakerLabel: '인물 A', at: '14:24', text: '그래, 보내줘.' }
       ],
       scenes: [
         {
-          id: 'pd_1', index: 1, stamp: '15:12:14', timelinePct: 36,
+          id: 'pd_1', index: 1, stamp: '02:14', timelinePct: 36,
           title: '비아냥 섞인 반문으로 제동 건 순간',
           prosodyLine: '강한 어조 · 비아냥 반문',
           mineLabel: '일정 계산 반문',
@@ -99,13 +99,13 @@ window.MITRA_DATA = {
           suggestLabel: '체면 보호 + 질문으로 설득',
           suggestText: '“심사위원한테 완성도 있게 보여주고 싶어서 고민해 준 거구나. 둘 중 어느 쪽을 먼저 끝내야 더 좋을까?”',
           inferenceConsensus: '5회 중 4회: 체면 손상·방어 · 1회: 일정 압박 공감',
-          inferenceRef: '15:12:14',
+          inferenceRef: '02:14',
           sourceShort: '인간관계론 · 설득의 심리학',
           sourceFull: '데일 카네기 《인간관계론》 · 로버트 치알디니 《설득의 심리학》',
           sourceSummary: '상대의 의도를 인정하고 2주 제약을 사실로 공유한 뒤 질문으로 선택권을 건네면 방어가 내려가고 합의 가능성이 높아집니다.',
           mdp: { stateLabel: '설득 갈림길', mineShort: '강한 반문', suggestShort: '의도 인정·질문' },
           graph: {
-            sceneAt: '15:12:04',
+            sceneAt: '02:04',
             sceneSpeaker: '상대의 제안 · [인물 A]',
             scenePlace: '학교 앞 카페 · 친한 동기 [인물 A]',
             sceneQuote: '“채팅이랑 커뮤니티도 같이 넣으면 심사위원이 훨씬 좋아하지 않을까?”',
@@ -113,12 +113,12 @@ window.MITRA_DATA = {
             turningSummary: '마감은 2주뿐인데 큰 기능 추가가 제안됐다. 핵심 완성도를 지키자고 설득해야 하는 순간.',
             actualCue: '강한 어조 · 비아냥 반문',
             actualReactionSpeaker: '상대 반응 · [인물 A]',
-            actualReactionAt: '15:12:25',
+            actualReactionAt: '02:25',
             actualReaction: '“…잘해보자고 아이디어 낸 건데 왜 그렇게 말해? 됐어, 그냥 네 맘대로 해.”',
             actualReactionCue: '멈춤 2.1초 · 자존심 방어',
             actualEndTag: '설득 실패 · 관계 냉각',
             highlightPhrase: '그 정도 일정 계산도 안 돼?',
-            anchorText: '지점 1 · 15:12:14 — “그 정도 일정 계산도 안 돼? 다 망한다니까.”',
+            anchorText: '지점 1 · 02:14 — “…그 정도 일정 계산도 안 돼? …”',
             standardLabel: '차분한 설득 표현',
             personalLabel: '친한 친구 말투 표현',
             takeawayNote: '일정 판단은 맞았지만, 비아냥 섞인 반문이 상대의 체면을 건드려 설득이 닫혔습니다.',
@@ -153,7 +153,7 @@ window.MITRA_DATA = {
           }
         },
         {
-          id: 'pd_2', index: 2, stamp: '15:12:34', timelinePct: 80,
+          id: 'pd_2', index: 2, stamp: '02:34', timelinePct: 80,
           title: '일반화 비난으로 감정을 덮은 순간',
           prosodyLine: '일반화 비난 · 감정 무시',
           mineLabel: '일반화 비난·감정 부정',
@@ -161,29 +161,29 @@ window.MITRA_DATA = {
           suggestLabel: '감정 인정 + 현재 상황만 부탁',
           suggestText: '“내가 아까 너무 세게 말해서 기분 상했겠다, 미안해. 지금 꼭 넣어야 할 기능부터 같이 추려 볼 수 있을까?”',
           inferenceConsensus: '5회 중 4회: 방어·대화 단절 · 1회: 일정 압박 공감',
-          inferenceRef: '15:12:34',
+          inferenceRef: '02:34',
           sourceShort: '비폭력 대화 · 인간관계론',
           sourceFull: '마셜 로젠버그 《비폭력 대화》 · 데일 카네기 《인간관계론》',
           sourceSummary: '상대의 감정을 부정하거나 ‘매번’으로 일반화하지 않고, 지금 꼭 넣을 기능부터 함께 추리자고 부탁하면 방어가 풀립니다.',
           mdp: { stateLabel: '일반화 충돌', mineShort: '일반화 비난', suggestShort: '감정 인정·부탁' },
           graph: {
-            sceneAt: '15:12:25',
+            sceneAt: '02:25',
             sceneSpeaker: '상대 반응 · [인물 A]',
             scenePlace: '학교 앞 카페 · 친한 동기 [인물 A]',
             sceneQuote: '“…잘해보자고 아이디어 낸 건데 왜 그렇게 말해? 됐어, 그냥 네 맘대로 해.”',
             sceneState: '마음이 식은 채 수동적으로 물러선 상태',
             turningSummary: '상대가 서운함을 표현한 직후. 감정을 부정하고 성격 일반화로 몰아붙여 대화가 닫힌 순간.',
             actualCue: '일반화 비난 · 감정 무시',
-            actualReactionSpeaker: '최종 반응 · 대화 단절',
-            actualReactionAt: '15:12:43',
+            actualReactionSpeaker: '상대 반응 · [인물 A]',
+            actualReactionAt: '02:43',
             actualReaction: '“알았다고. 더 얘기할 필요 없겠네.”',
-            actualReactionCue: '대화 종료 · 관계 냉각',
-            actualEndTag: '설득 실패 · 대화 종료',
+            actualReactionCue: '멈춤 2.6초 · 설득 중단',
+            actualEndTag: '설득 중단',
             highlightPhrase: '넌 매번 범위만 넓히다가 끝을 못 내잖아.',
-            anchorText: '지점 2 · 15:12:34 — “화낼 일이 아니라… 넌 매번 범위만 넓히다가 끝을 못 내잖아.”',
+            anchorText: '지점 2 · 02:34 — “화낼 일이 아니라… 넌 매번 범위만 넓히다가 끝을 못 내잖아.”',
             standardLabel: '차분한 설득 표현',
             personalLabel: '친한 친구 말투 표현',
-            takeawayNote: '‘매번’이라는 일반화와 감정 부정이 겹치면서 상대가 더 말할 이유를 잃고 대화를 종료했습니다.',
+            takeawayNote: '‘매번’이라는 일반화와 감정 부정이 겹치면서 상대가 더 말할 이유를 잃고 설득 대화를 멈췄습니다.',
             actionTips: '‘매번·항상’ 금지 · 감정 규정 멈추기 · 현재 상황만 말하기',
             structureLine: '사과·감정 인정 → 내 걱정 표현 → 함께 추리는 제안',
             standardScript: '내가 아까 너무 세게 말해서 기분 상했겠다, 미안해. 네 아이디어를 무시하려는 게 아니라 2주 안에 끝낼 수 있을지 걱정이 앞섰어. 잠깐 숨 고르고 지금 꼭 넣어야 할 기능부터 같이 추려 볼 수 있을까?',
@@ -229,19 +229,19 @@ window.MITRA_DATA = {
       },
       report: {
         headline: '일정 판단은 맞았지만, 반문형 비아냥과 일반화 비난이 겹쳐 대화가 닫힌 대화였어요',
-        summary: '14분 30초 동안 3장으로 진행됐고, 15:12:14의 강한 반문 뒤 2.1초 침묵이 생겼으며 15:12:34의 일반화 비난(‘넌 매번…’) 이후 15:12:43에 대화가 종료됐어요.',
+        summary: '14분 30초 동안 3장으로 진행됐어요. 02:14의 강한 반문 뒤 2.1초, 02:34의 일반화(‘넌 매번…’) 뒤 2.6초 침묵이 이어지며 02:43에 설득이 멈췄고, 14:05에 발표 준비 이야기로 마무리됐어요.',
         tags: ['설득 갈림길', '체면 보호', '의도 인정·질문'],
         speakingShare: { mePct: 52, otherPct: 48, caption: '비슷하지만 제동 발언이 조금 강했어요' },
         chapterArc: [
           { chId: 'pd_ch1', short: '1장', level: 1, label: '차분함', note: '와이어프레임 현황을 기분 좋게 공유하며 열었어요.' },
-          { chId: 'pd_ch2', short: '2장', level: 3, label: '반문 충돌', note: '15:12:14 반문형 제동 뒤 2.1초 침묵과 방어가 시작됐어요.' },
-          { chId: 'pd_ch3', short: '3장', level: 3, label: '대화 단절', note: '15:12:34 일반화 비난 직후 15:12:43에 대화가 끝났어요.' }
+          { chId: 'pd_ch2', short: '2장', level: 3, label: '반문 충돌', note: '02:14 반문형 제동 뒤 2.1초 침묵과 방어가 시작됐어요.' },
+          { chId: 'pd_ch3', short: '3장', level: 3, label: '설득 중단', note: '02:34 발화 직후인 02:43에 설득이 멈췄고, 14:05에 발표 준비 이야기로 마무리했어요.' }
         ],
-        perceivedImpact: '아이디어를 함께 검토받고 싶었는데 능력 평가처럼 들렸을 가능성이 있어요 (5회 중 4회 · 근거 15:12:14, 15:12:34).',
+        perceivedImpact: '아이디어를 함께 검토받고 싶었는데 능력 평가처럼 들렸을 가능성이 있어요 (5회 중 4회 · 근거 02:14, 02:34).',
         keyAlternative: '“잘해보자고 고민해 준 거구나. 마감 2주뿐인데 어느 쪽을 먼저 끝내야 발표 때 좋을까?”',
         strengths: [
-          { at: '15:10:12', text: '남은 개발·발표 작업을 명료하게 짚어 현실 감각을 지키려 했어요.' },
-          { at: '15:24:05', text: '분위기가 식은 상황에서도 발표 목차 정리를 맡아 진행이 멈추지 않게 했어요.' }
+          { at: '00:12', text: '남은 개발·발표 작업을 명료하게 짚어 현실 감각을 지키려 했어요.' },
+          { at: '14:05', text: '분위기가 식은 상황에서도 발표 목차 정리를 맡아 진행이 멈추지 않게 했어요.' }
         ],
         nextExperiment: '마감 직전 큰 제안이 나오면 1초만 멈춘 뒤 ‘의도 인정 → 제약 공유 → 질문’ 순서로 건네보세요.'
       }
@@ -259,23 +259,25 @@ window.MITRA_DATA = {
       summary: '출시 일정과 QA 범위를 조율하다 발언이 여러 번 겹친 18분 회의',
       expiresIn: '15:20',
       redactions: [
-        { raw: '박대리', masked: '상대 B', kind: '이름' },
+        { raw: '박대리', masked: '상대 D', kind: '이름' },
         { raw: '김팀장', masked: '상대 C', kind: '이름' },
         { raw: '모바일 플랫폼팀', masked: '[소속 제거]', kind: '소속' },
         { raw: '010-9876-5432', masked: '[연락처 제거]', kind: '연락처' }
       ],
       utterances: [
-        { id: 'm1', at: '01:02', startMs: 62000, speaker: 'other', speakerLabel: '상대 B', hasRedaction: true, rawText: '박대리 쪽 모바일 플랫폼팀 일정이 촉박해서 이번 주 반영은 어렵습니다.', maskedText: '[상대 B] 쪽 [소속 제거] 일정이 촉박해서 이번 주 반영은 어렵습니다.' },
-        { id: 'm2', at: '01:18', startMs: 78000, speaker: 'other', speakerLabel: '상대 B', hasRedaction: false, rawText: '지난 스프린트 이월분도 아직 테스트 대기 상태라 여유가 없어요.', maskedText: '지난 스프린트 이월분도 아직 테스트 대기 상태라 여유가 없어요.' },
-        { id: 'm3', at: '03:10', startMs: 190000, speaker: 'unknown', speakerLabel: '확인 필요', hasRedaction: true, rawText: '아니 그러니까 핵심 기능만 빼고 010-9876-5432로 공유하면 되잖아요.', maskedText: '아니 그러니까 핵심 기능만 빼고 [연락처 제거]로 공유하면 되잖아요.' },
+        { id: 'm1', at: '02:50', startMs: 170000, speaker: 'other', speakerLabel: '상대 B', hasRedaction: true, rawText: '사실 지금 모바일 플랫폼팀 일정이 촉박해서 이번 주 반영은 어렵습니다.', maskedText: '사실 지금 [소속 제거] 일정이 촉박해서 이번 주 반영은 어렵습니다.' },
+        { id: 'm2', at: '03:04', startMs: 184000, speaker: 'other', speakerLabel: '상대 B', hasRedaction: false, rawText: '인력이 두 명뿐이라 알림 설정이랑 통계 화면을 동시에 못 쳐내요.', maskedText: '인력이 두 명뿐이라 알림 설정이랑 통계 화면을 동시에 못 쳐내요.' },
+        { id: 'm3', at: '03:10', startMs: 190000, speaker: 'unknown', speakerLabel: '확인 필요', hasRedaction: false, rawText: '아니 그러니까 핵심 기능만 빼고 공유하면 되잖아요.', maskedText: '아니 그러니까 핵심 기능만 빼고 공유하면 되잖아요.' },
         { id: 'm4', at: '03:22', startMs: 202000, speaker: 'other', speakerLabel: '상대 B', pauseBeforeSec: 1.9, hasRedaction: false, rawText: '……우선순위를 다시 정하자는 말씀이신가요?', maskedText: '……우선순위를 다시 정하자는 말씀이신가요?' },
         { id: 'm5', at: '08:40', startMs: 520000, speaker: 'other', speakerLabel: '상대 B', hasRedaction: false, rawText: '그럼 QA 시간이 하루도 안 남는데요.', maskedText: '그럼 QA 시간이 하루도 안 남는데요.' },
-        { id: 'm6', at: '08:44', startMs: 524000, speaker: 'unknown', speakerLabel: '확인 필요', hasRedaction: true, rawText: '김팀장님 보고도 지난번처럼 하루 만에 끝내면 됩니다.', maskedText: '[상대 C]님 보고도 지난번처럼 하루 만에 끝내면 됩니다.' },
-        { id: 'm7', at: '14:20', startMs: 860000, speaker: 'me', speakerLabel: '나', hasRedaction: false, rawText: '네, 그럼 검토 후 공유 부탁드려요.', maskedText: '네, 그럼 검토 후 공유 부탁드려요.' }
+        { id: 'm6', at: '08:44', startMs: 524000, speaker: 'unknown', speakerLabel: '확인 필요', hasRedaction: false, rawText: '지난번에도 하루 만에 끝냈잖아요.', maskedText: '지난번에도 하루 만에 끝냈잖아요.' },
+        { id: 'm8', at: '13:30', startMs: 810000, speaker: 'other', speakerLabel: '상대 B', hasRedaction: true, rawText: '지금 당장 확답드리긴 어렵고, 박대리랑 공수 다시 계산해서 010-9876-5432로 연락드리겠습니다.', maskedText: '지금 당장 확답드리긴 어렵고, [상대 D]랑 공수 다시 계산해서 [연락처 제거]로 연락드리겠습니다.' },
+        { id: 'm9', at: '14:02', startMs: 842000, speaker: 'me', speakerLabel: '나', hasRedaction: true, rawText: '김팀장님 보고 일정도 있으니까 최대한 빨리 주셔야 합니다.', maskedText: '[상대 C]님 보고 일정도 있으니까 최대한 빨리 주셔야 합니다.' },
+        { id: 'm7', at: '15:24', startMs: 924000, speaker: 'me', speakerLabel: '나', hasRedaction: false, rawText: '네, 그럼 부탁드려요.', maskedText: '네, 그럼 부탁드려요.' }
       ],
       prosody: {
-        pauseMs: 1900,
-        pauseLabel: '1.9s',
+        pauseMs: 2800,
+        pauseLabel: '2.8s',
         speechRateSylPerSec: 6.4,
         rateLabel: '6.4 음절/s',
         overlapCount: 3,
@@ -322,7 +324,7 @@ window.MITRA_DATA = {
         { id: 'mt_3', speaker: 'other', speakerLabel: '상대 B', at: '01:18', text: '백엔드는 거의 끝났는데 이월된 오류 수정 3건이 남아 있습니다.' },
         { id: 'mt_4', speaker: 'me', speakerLabel: '나', at: '02:04', text: '알겠습니다. 그럼 이번 주 배포 일정 기준으로 바로 보죠.' },
 
-        { id: 'mt_5', speaker: 'other', speakerLabel: '상대 B', at: '02:50', text: '사실 지금 모바일 플랫폼팀 일정이 촉박해서 이번 주 반영은 어렵습니다.' },
+        { id: 'mt_5', speaker: 'other', speakerLabel: '상대 B', at: '02:50', text: '사실 지금 [소속 제거] 일정이 촉박해서 이번 주 반영은 어렵습니다.' },
         { id: 'mt_6', speaker: 'other', speakerLabel: '상대 B', at: '03:04', text: '인력이 두 명뿐이라 알림 설정이랑 통계 화면을 동시에 못 쳐내요.' },
         { id: 'mt_7', speaker: 'me', speakerLabel: '나', at: '03:10', overlapLabel: '말 겹침 2회 · 0.5s', text: '아니 그러니까 핵심 기능만 빼고 공유하면 되잖아요.', sceneIdx: 0 },
         { id: 'mt_8', speaker: 'other', speakerLabel: '상대 B', at: '03:22', pauseBeforeSec: 1.9, text: '……우선순위를 다시 정하자는 말씀이신가요?' },
@@ -334,8 +336,8 @@ window.MITRA_DATA = {
         { id: 'mt_13', speaker: 'other', speakerLabel: '상대 B', at: '09:08', pauseBeforeSec: 2.3, text: '그때는 핫픽스였고… 이번엔 결제 흐름까지 엮여 있어요.' },
         { id: 'mt_14', speaker: 'me', speakerLabel: '나', at: '10:15', text: '음, 그럼 우선 결제 쪽 체크리스트부터 다시 보시죠.' },
 
-        { id: 'mt_15', speaker: 'other', speakerLabel: '상대 B', at: '13:30', text: '지금 당장 확답드리긴 어렵고, 팀원들이랑 공수 다시 계산해 보겠습니다.' },
-        { id: 'mt_16', speaker: 'me', speakerLabel: '나', at: '14:02', text: '김팀장님 보고 일정도 있으니까 최대한 빨리 주셔야 합니다.' },
+        { id: 'mt_15', speaker: 'other', speakerLabel: '상대 B', at: '13:30', text: '지금 당장 확답드리긴 어렵고, [상대 D]랑 공수 다시 계산해서 [연락처 제거]로 연락드리겠습니다.' },
+        { id: 'mt_16', speaker: 'me', speakerLabel: '나', at: '14:02', text: '[상대 C]님 보고 일정도 있으니까 최대한 빨리 주셔야 합니다.' },
         { id: 'mt_17', speaker: 'other', speakerLabel: '상대 B', at: '15:18', pauseBeforeSec: 2.8, text: '알겠습니다. 일단 검토해 볼게요.' },
         { id: 'mt_18', speaker: 'me', speakerLabel: '나', at: '15:24', text: '네, 그럼 부탁드려요.', sceneIdx: 2 }
       ],
@@ -351,7 +353,7 @@ window.MITRA_DATA = {
           inferenceConsensus: '5회 중 4회: 방어적 긴장 · 1회: 범위 확인 요청',
           inferenceRef: '03:10',
           sourceShort: '결정적 순간의 대화',
-          sourceFull: '케리 패터슨 외, 『결정적 순간의 대화』 · p.118',
+          sourceFull: '케리 패터슨 외, 『결정적 순간의 대화』',
           sourceSummary: '상대의 제약을 먼저 한 문장으로 재진술하면, 이후 범위 축소 제안이 충돌 없이 수용됩니다.',
           mdp: { stateLabel: '일정 충돌', mineShort: '즉시 축소 제안', suggestShort: '제약 재진술' },
           graph: {
@@ -383,12 +385,12 @@ window.MITRA_DATA = {
             principles: [
               {
                 title: '상대의 제약을 먼저 재진술하기',
-                source: '케리 패터슨 외, 『결정적 순간의 대화』 · p.118',
+                source: '케리 패터슨 외, 『결정적 순간의 대화』',
                 why: '해결책보다 제약 확인을 먼저 두면 상대가 방어하지 않고 같은 문제로 우선순위를 조정할 여지가 생긴다.'
               },
               {
                 title: '결론 대신 선택 질문 건네기',
-                source: '로저 피셔, 『하버드 협상법』 · p.94',
+                source: '로저 피셔, 『하버드 협상법』',
                 why: '일방적 범위 축소 대신 어느 항목을 먼저 뺄지 질문하면 실행 당사자의 수용성이 높아진다.'
               }
             ]
@@ -405,7 +407,7 @@ window.MITRA_DATA = {
           inferenceConsensus: '5회 중 3회: 책임 부담 · 2회: 일정 협상',
           inferenceRef: '08:44',
           sourceShort: '하버드 협상법',
-          sourceFull: '로저 피셔, 『하버드 협상법』 · p.94',
+          sourceFull: '로저 피셔, 『하버드 협상법』',
           sourceSummary: '입장을 맞대면 교착되고, 품질 리스크 같은 관심사를 질문하면 공동 문제로 바뀝니다.',
           mdp: { stateLabel: '반론 교착', mineShort: '예외 반박', suggestShort: '리스크 질문' },
           graph: {
@@ -437,12 +439,12 @@ window.MITRA_DATA = {
             principles: [
               {
                 title: '입장 대신 관심사로 대화 옮기기',
-                source: '로저 피셔, 『하버드 협상법』 · p.94',
+                source: '로저 피셔, 『하버드 협상법』',
                 why: '‘하루 만에 된다/안 된다’는 입장 싸움을 멈추고 품질 보호라는 공통 관심사를 꺼내면 협력이 쉬워진다.'
               },
               {
                 title: '상대 반응 뒤 짧은 여백 두기',
-                source: '마이클 니콜스, 『경청의 심리학』 · p.88',
+                source: '마이클 니콜스, 『경청의 심리학』',
                 why: '0.4초 만의 즉각 반박 대신 한 박자 멈추면 상대가 핵심 리스크를 스스로 짚어 말해 준다.'
               }
             ]
@@ -459,7 +461,7 @@ window.MITRA_DATA = {
           inferenceConsensus: '5회 중 4회: 유보적 수용 · 1회: 일정 확인',
           inferenceRef: '15:24',
           sourceShort: '하버드 협상법',
-          sourceFull: '로저 피셔, 『하버드 협상법』 · p.162',
+          sourceFull: '로저 피셔, 『하버드 협상법』',
           sourceSummary: '‘검토해 볼게요’를 구체적인 다음 확인 시점으로 바꾸면 재갈등을 크게 줄일 수 있습니다.',
           mdp: { stateLabel: '유보적 종료', mineShort: '그대로 종료', suggestShort: '시점 합의' },
           graph: {
@@ -491,12 +493,12 @@ window.MITRA_DATA = {
             principles: [
               {
                 title: '확답 대신 확인 시점 합의하기',
-                source: '로저 피셔, 『하버드 협상법』 · p.162',
+                source: '로저 피셔, 『하버드 협상법』',
                 why: '‘검토해 볼게요’를 구체적인 체크인 시간으로 바꾸면 양쪽 모두 불확실한 대기 피로가 줄어든다.'
               },
               {
                 title: '마지막 30초의 기대치 명료히 하기',
-                source: '존 가트맨, 『관계 회복 대화 원칙』 · p.204',
+                source: '존 가트맨, 『관계 회복 대화 원칙』',
                 why: '마무리에서 다음 행동 한 가지만 맞추면 회의 뒤 어색한 침묵과 재촉 메시지가 줄어든다.'
               }
             ]
@@ -540,24 +542,20 @@ window.MITRA_DATA = {
       id: 'partner_night',
       label: '지쳤다고 말한 밤',
       status: 'ready',
-      statusDetail: '27:40 · 5장 · 문제 지점 3곳',
+      statusDetail: '27:40 · 5장 · 막힌 지점 3곳',
       sessionId: 'ses_20261230_2214',
       recordedAt: '22:14',
       duration: '27:40',
       relation: '가까운 동료·연인',
       summary: '퇴근 후 안부에서 야근·팀장 스트레스·거리감 있는 마무리까지 이어진 27분 통화',
       expiresIn: '23:41',
-      redactions: [
-        { raw: '지민', masked: '상대 A', kind: '이름' },
-        { raw: '판교 디자인팀', masked: '[소속 제거]', kind: '소속' },
-        { raw: '010-1234-5678', masked: '[연락처 제거]', kind: '연락처' }
-      ],
+      redactions: [],
       utterances: [
-        { id: 'u1', at: '05:40', startMs: 340000, speaker: 'other', speakerLabel: '상대 A', hasRedaction: true, rawText: '지민이도 그렇고 오늘 판교 디자인팀 회의만 네 개였어.', maskedText: '[상대 A]도 그렇고 오늘 [소속 제거] 회의만 네 개였어.' },
-        { id: 'u2', at: '06:14', startMs: 374000, speaker: 'me', speakerLabel: '나', hasRedaction: true, rawText: '그냥 오늘 밤에 정리해서 010-1234-5678로 보내주면 되잖아.', maskedText: '그냥 오늘 밤에 정리해서 [연락처 제거]로 보내주면 되잖아.' },
-        { id: 'u3', at: '06:22', startMs: 382000, speaker: 'other', speakerLabel: '상대 A', pauseBeforeSec: 2.4, hasRedaction: false, rawText: '…응, 근데 요즘 좀 지쳐서.', maskedText: '…응, 근데 요즘 좀 지쳐서.' }
+        { id: 'u1', at: '05:56', startMs: 356000, speaker: 'other', speakerLabel: '상대 A', hasRedaction: false, rawText: '자리에 앉아 있을 틈도 없었고… 진짜 아무것도 하기 싫다.', maskedText: '자리에 앉아 있을 틈도 없었고… 진짜 아무것도 하기 싫다.' },
+        { id: 'u2', at: '06:14', startMs: 374000, speaker: 'me', speakerLabel: '나', pauseBeforeSec: 2.4, hasRedaction: false, rawText: '그냥 오늘 밤에 정리해서 보내주면 되잖아.', maskedText: '그냥 오늘 밤에 정리해서 보내주면 되잖아.' },
+        { id: 'u3', at: '06:22', startMs: 382000, speaker: 'other', speakerLabel: '상대 A', hasRedaction: false, rawText: '……응, 근데 요즘 좀 지쳐서.', maskedText: '……응, 근데 요즘 좀 지쳐서.' }
       ],
-      prosody: { pauseMs: 2400, pauseLabel: '2.4s', speechRateSylPerSec: 5.8, rateLabel: '5.8 음절/s', overlapCount: 1, overlapLabel: '1회' },
+      prosody: { pauseMs: 3100, pauseLabel: '3.1s', speechRateSylPerSec: 5.8, rateLabel: '5.8 음절/s', overlapCount: 1, overlapLabel: '1회' },
       defaultIntent: '마감이 밀려 부담스러워 보여서 빨리 덜어주고 싶었다.',
       chapters: [
         {
@@ -650,7 +648,7 @@ window.MITRA_DATA = {
           inferenceConsensus: '5회 중 3회: 피로감 표현 · 2회: 일정 조율 요청',
           inferenceRef: '06:14',
           sourceShort: '비폭력대화(NVC)',
-          sourceFull: '마셜 로젠버그, 『비폭력대화(NVC)』 · p.142',
+          sourceFull: '마셜 로젠버그, 『비폭력대화(NVC)』',
           sourceSummary: '상대의 욕구가 휴식·공감인지 실행·정리인지 확인하지 않은 채 해결책을 건네면, 배려가 부담으로 들리기 쉽습니다.',
           mdp: { stateLabel: '지침 표현', mineShort: '해결책 말하기', suggestShort: '원하는 도움 묻기' },
           graph: {
@@ -682,12 +680,12 @@ window.MITRA_DATA = {
             principles: [
               {
                 title: '해결 전에 필요한 욕구 묻기',
-                source: '마셜 로젠버그, 『비폭력대화(NVC)』 · p.142',
+                source: '마셜 로젠버그, 『비폭력대화(NVC)』',
                 why: '지금 원하는 것이 공감인지 실행 정리인지 먼저 확인하면 배려가 부담으로 바뀌지 않는다.'
               },
               {
                 title: '감정을 먼저 반영해 주기',
-                source: '마이클 니콜스, 『경청의 심리학』 · p.88',
+                source: '마이클 니콜스, 『경청의 심리학』',
                 why: '‘많이 지쳤구나’ 한 문장이 앞서면 이후의 현실 제안도 훨씬 가볍게 받아들여진다.'
               }
             ]
@@ -704,14 +702,14 @@ window.MITRA_DATA = {
           inferenceConsensus: '5회 중 4회: 속마음 이어 말함 · 1회: 결론 대기',
           inferenceRef: '13:18',
           sourceShort: '경청의 심리학',
-          sourceFull: '마이클 니콜스, 『경청의 심리학』 · p.88',
+          sourceFull: '마이클 니콜스, 『경청의 심리학』',
           sourceSummary: '화자 교대 직후 2초 남짓의 여백은 상대가 미처 꺼내지 못한 핵심 감정을 말로 정리하도록 돕습니다.',
           mdp: { stateLabel: '감정 정리 중', mineShort: '내 경험 전환', suggestShort: '대기 후 되묻기' },
           graph: {
             sceneAt: '13:15',
             sceneSpeaker: '상대 A',
             scenePlace: '팀장 이야기 중',
-            sceneQuote: '“팀장님이 갑자기 방향을 틀어서… 내가 그동안 한 게 뭔가 싶고.”',
+            sceneQuote: '“그래서 팀장님이 갑자기 방향을 틀어서… 내가 그동안 한 게 뭔가 싶고.”',
             turningSummary: '상대가 속상한 감정을 꺼내던 순간. 내 비슷한 경험으로 넘어가기보다 2초 멈추고 머물러 줄 갈림길.',
             actualCue: '멈춤 0.6s · 말 겹침 1회',
             actualReactionSpeaker: '상대 A 반응',
@@ -736,12 +734,12 @@ window.MITRA_DATA = {
             principles: [
               {
                 title: '화자 교대 직후 2초 여백 두기',
-                source: '마이클 니콜스, 『경청의 심리학』 · p.88',
+                source: '마이클 니콜스, 『경청의 심리학』',
                 why: '짧은 침묵을 견디면 상대가 가장 하고 싶었던 핵심 감정을 스스로 꺼내 놓기 쉬워진다.'
               },
               {
                 title: '스포트라이트를 상대 이야기에 머물게 하기',
-                source: '마셜 로젠버그, 『비폭력대화(NVC)』 · p.142',
+                source: '마셜 로젠버그, 『비폭력대화(NVC)』',
                 why: '내 경험 공유를 잠깐 미루고 상대 감정을 먼저 되비추면 훨씬 깊게 연결된다.'
               }
             ]
@@ -758,7 +756,7 @@ window.MITRA_DATA = {
           inferenceConsensus: '5회 중 3회: 거리감 감지 · 2회: 대화 종료 의사',
           inferenceRef: '25:52',
           sourceShort: '관계 회복 대화',
-          sourceFull: '존 가트맨, 『관계 회복 대화 원칙』 · p.204',
+          sourceFull: '존 가트맨, 『관계 회복 대화 원칙』',
           sourceSummary: '대화의 마지막 30초 인상이 전체 대화의 정서적 잔여감을 결정하는 비중이 큽니다.',
           mdp: { stateLabel: '마무리 침묵', mineShort: '서둘러 종료', suggestShort: '열린 마무리' },
           graph: {
@@ -790,12 +788,12 @@ window.MITRA_DATA = {
             principles: [
               {
                 title: '마지막 30초를 열린 문장으로 닫기',
-                source: '존 가트맨, 『관계 회복 대화 원칙』 · p.204',
+                source: '존 가트맨, 『관계 회복 대화 원칙』',
                 why: '대화 끝인사의 온도가 전체 기억의 정서적 잔여감을 크게 좌우한다.'
               },
               {
                 title: '하소연한 용기에 짧게 감사 전하기',
-                source: '마셜 로젠버그, 『비폭력대화(NVC)』 · p.158',
+                source: '마셜 로젠버그, 『비폭력대화(NVC)』',
                 why: '‘말해 줘서 고마워’ 한 마디가 상대의 미안함을 덜고 다음 안전감을 키워 준다.'
               }
             ]
@@ -904,7 +902,7 @@ window.MITRA_DATA = {
           inferenceConsensus: '5회 중 4회: 걱정 수용 기대 · 1회: 정보 요청',
           inferenceRef: '04:16',
           sourceShort: '경청의 심리학',
-          sourceFull: '마이클 니콜스, 『경청의 심리학』 · p.102',
+          sourceFull: '마이클 니콜스, 『경청의 심리학』',
           sourceSummary: '가까운 가족일수록 걱정에서 나온 조언이 잔소리처럼 들려 대화가 일찍 닫히기 쉽습니다.',
           mdp: { stateLabel: '걱정 공유', mineShort: '습관 조언', suggestShort: '질문 하나' },
           graph: {
@@ -936,7 +934,7 @@ window.MITRA_DATA = {
             principles: [
               {
                 title: '조언 전 20초 먼저 듣기',
-                source: '마이클 니콜스, 『경청의 심리학』 · p.102',
+                source: '마이클 니콜스, 『경청의 심리학』',
                 why: '가까운 가족일수록 걱정에서 나온 조언이 평가나 잔소리처럼 들려 속마음을 닫게 만들 수 있다.'
               },
               {
@@ -973,7 +971,7 @@ window.MITRA_DATA = {
         perceivedImpact: '걱정에서 나온 해결책보다 요즘 신경 쓰이는 속마음을 먼저 물어봐 주길 바랐을 가능성이 있어요 (5회 중 4회 · 근거 04:16).',
         keyAlternative: '“요즘 유독 신경 쓰이는 일이 있으셨어요?”',
         strengths: [
-          { at: '00:24', text: '말 겹침 0회로 상대 속도에 맞춰 차분하게 들었어요.' },
+          { at: '전체', text: '말 겹침 0회로 상대 속도에 맞춰 차분하게 들었어요.' },
           { at: '01:02', text: '방문 일정을 구체적으로 공유해 상대가 편하게 준비하도록 도왔어요.' }
         ],
         nextExperiment: '가족이 컨디션 고민을 꺼낼 때는 해결 방법 전에 20초 더 듣고 열린 질문 하나만 먼저 건네보세요.'

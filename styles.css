@@ -15,8 +15,8 @@
   --bg-accent-soft: #E7F1ED;
 
   --ink-primary: #181817;
-  --ink-secondary: #5E5D59;
-  --ink-muted: #8C8A84;
+  --ink-secondary: #55544F;
+  --ink-muted: #696761;
 
   --cta-dark: #1A1A1A;
   --on-cta-dark: #FFFFFF;
@@ -84,7 +84,7 @@
 
   --ink-primary: #F3F2EE;
   --ink-secondary: #B7B5AE;
-  --ink-muted: #8E8C85;
+  --ink-muted: #9A988F;
 
   --cta-dark: #F3F2EE;
   --on-cta-dark: #141413;
@@ -1424,6 +1424,7 @@ body {
   position: relative;
   flex: 1;
   overflow: hidden;
+  overflow: clip;            /* 포커스 이동이 덱을 옆으로 밀지 못하게 */
   min-height: 0;
   z-index: 10;
 }
@@ -1967,3 +1968,50 @@ body {
   .v2-turn-sheen.sweep-forward,
   .v2-turn-sheen.sweep-back { animation: none !important; }
 }
+
+/* ---------- 화자 지정 · 살펴볼 순간 · 판단 이유 ---------- */
+.speaker-pick { display: flex; gap: 6px; }
+.speaker-opt {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-card);
+  color: var(--ink-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.speaker-opt[aria-pressed="true"] {
+  background: var(--accent-forest);
+  border-color: var(--accent-forest);
+  color: var(--bg-card);
+}
+.v2-reason {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--v2-ink-body);
+  word-break: keep-all;
+}
+.v2-anchor-note.is-look { background: var(--v2-paper-card); border-left-color: var(--v2-ink-soft); }
+.v2-problem-card.is-look {
+  background: var(--v2-paper-card);
+  border: 1.5px solid var(--v2-ink-soft);
+  box-shadow: none;
+}
+.v2-problem-card.is-look::before,
+.v2-problem-card.is-look::after { display: none; }
+.v2-problem-card.is-look .v2-problem-kicker,
+.v2-problem-card.is-look .v2-problem-cta { color: var(--v2-ink); }
+.v2-problem-card.is-look .v2-problem-foot { border-top-color: var(--v2-ink-soft); }
+.v2-problem-card.is-look:focus-visible { outline-color: var(--v2-ink); }
+.v2-red-dot.is-look { background: var(--v2-ink-soft); }
+.report-problem-stamp { color: var(--v2-alert-red); font-weight: 700; }
+.report-problem-row.is-look { border-left-color: var(--ink-muted); }
+.report-problem-row.is-look .report-problem-stamp,
+.report-problem-row.is-look .report-problem-cta { color: var(--ink-secondary); }
+.ghost-icon-btn { position: relative; }
+.ghost-icon-btn::after { content: ""; position: absolute; inset: -5px; }
+.app-view.is-static { animation: none; }
+.v2-visited-badge.is-look { color: var(--v2-ink); }
