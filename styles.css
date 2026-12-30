@@ -248,7 +248,7 @@ body {
   .mitra-app-shell {
     max-width: 100%;
     height: 100dvh;
-    min-height: 560px;
+    min-height: 0;
     border-radius: 0;
     box-shadow: none;
   }
@@ -2011,7 +2011,24 @@ body {
 .report-problem-row.is-look { border-left-color: var(--ink-muted); }
 .report-problem-row.is-look .report-problem-stamp,
 .report-problem-row.is-look .report-problem-cta { color: var(--ink-secondary); }
-.ghost-icon-btn { position: relative; }
-.ghost-icon-btn::after { content: ""; position: absolute; inset: -5px; }
 .app-view.is-static { animation: none; }
 .v2-visited-badge.is-look { color: var(--v2-ink); }
+
+/* ---------- 누르기 쉬운 크기 (44px) ---------- */
+.ghost-icon-btn { width: 44px; height: 44px; margin: 0 -6px; }
+.compact-brand-btn, .dock-tab, .v2-text-btn, .quiet-link-btn { min-height: 44px; }
+.v2-text-btn { padding: 0 14px; font-size: 13px; }
+.underline-subbar { height: 44px; }
+.underline-tab { min-width: 44px; justify-content: center; }
+.filter-underline-tab { min-height: 44px; min-width: 32px; }
+.text-action-btn { min-height: 44px; margin-block: -10px; }
+
+/* ---------- 예외 상황 ---------- */
+.mitra-app-shell { min-height: 0; }
+.app-view:focus, .v2-page-title:focus { outline: none; }
+.v2-card-quote, .quote-accent, .detail-value, .accordion-sub { overflow-wrap: anywhere; }
+#hold-reveal-btn { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.load-error { max-width: 320px; margin: 30vh auto 0; padding: 0 20px; text-align: center; line-height: 1.6; }
+.insight-footer, .insight-card .m-micro { white-space: nowrap; }
+.compact-step-meta { font-family: var(--font-sans); }
+.btn-outline-pill { min-height: 44px; }
