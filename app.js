@@ -1,0 +1,1697 @@
+/* ==========================================================================
+ * MITRA — Report-Centric Linear Flow Edition
+ * Screens: Splash · 홈 · 리포트(주간 리듬 + 보관함) · 1분 확인 · 흐름도 1→2→3 → 종합 리포트
+ * Zero circles/dots in cards · Zero nested boxes · Slim 48px/88px chrome
+ * ========================================================================== */
+
+(function () {
+  const DATA = window.MITRA_DATA;
+
+  const ICONS = {
+    back: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>`,
+    chevronRight: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>`,
+    chevronLeft: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>`,
+    chevronDown: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`,
+    chevronUp: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>`,
+    close: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>`,
+    sun: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
+    moon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+    home: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>`,
+    report: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h16M7 15v-4M12 15V7M17 15v-6"/></svg>`,
+    copy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
+    code: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13 6l-2 12"/></svg>`,
+    arrowRight: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`
+  };
+
+  const GRAPH_STORAGE_KEY = 'mitra_graph_personal_v1';
+
+  function loadGraphPersonalScripts() {
+    try {
+      const raw = localStorage.getItem(GRAPH_STORAGE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveGraphPersonalScripts(map) {
+    try {
+      localStorage.setItem(GRAPH_STORAGE_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  const state = {
+    screen: 'splash',          // 'splash' | 'home' | 'reports' | 'verify' | 'review'
+    returnScreen: 'home',      // 'home' | 'reports'
+    theme: 'light',
+    conversations: [
+      ...DATA.conversations,
+      ...(window.MITRA_CORPUS_CONVERSATIONS || [])
+    ].map(c => ({
+      ...c,
+      speakerFixedIds: {},
+      intentText: c.defaultIntent
+    })),
+    activeConvId: null,
+    corpusOpen: false,
+    corpusTopicFilter: '전체',
+    reportListFilter: 'showcase', // 'showcase' | 'all'
+
+    // Optional 1-min Verify
+    deIdRevealed: false,
+    verifyShowAll: false,
+    verifyDetailsOpen: false,
+
+    // Review (3-Step Flow Deck | Report)
+    reviewMode: 'flow',        // 'flow' | 'report'
+    sceneIdx: 0,
+    deckPage: 0,               // 0: graph | 1: principles | 2: examples
+    deckEditing: false,
+    deckSaveNotice: '',
+    visitedByConv: {},         // { [convId]: { [sceneId]: true } }
+    graphPersonalByScene: loadGraphPersonalScripts(),
+    reviewedScenesThisSession: {},
+    selectedArcIdx: 0,
+    reportSections: { intent: false, export: false },
+
+    // Weekly Rhythm (shown inside Root 리포트 hub)
+    weeklyRhythm: (DATA.weeklyRhythm || []).map(w => ({
+      ...w,
+      days: w.days.map(d => ({ ...d }))
+    })),
+    rhythmWeekIdx: 0,
+    selectedRhythmDayIdx: 3,
+
+    // JSON Drawer & Toast
+    jsonOpen: false,
+    jsonTab: 'payload',
+    toastMsg: ''
+  };
+
+  let toastTimer = null;
+  let lastDeckScrollTops = [0, 0, 0];
+
+  function activeConv() {
+    return state.conversations.find(c => c.id === state.activeConvId) || state.conversations[0];
+  }
+
+  function activeScene(conv) {
+    const c = conv || activeConv();
+    return c.scenes[state.sceneIdx] || c.scenes[0];
+  }
+
+  function showToast(msg, ms = 1800) {
+    state.toastMsg = msg;
+    render();
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { state.toastMsg = ''; render(); }, ms);
+  }
+
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function escapeRegExp(s) {
+    return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function stripQuotes(str) {
+    return String(str || '').trim().replace(/^[“"]+|[”"]+$/g, '');
+  }
+
+  function cleanEstTag(str) {
+    return String(str || '').replace(/\s*[\(\[]추정[\)\]]\s*/g, '').trim();
+  }
+
+  function getSceneStandardScript(sc) {
+    if (sc.graph && sc.graph.standardScript) return sc.graph.standardScript;
+    return stripQuotes(sc.suggestText);
+  }
+
+  function getScenePersonalScript(sc) {
+    const saved = (state.graphPersonalByScene && state.graphPersonalByScene[sc.id]) || '';
+    if (saved.trim()) return saved.trim();
+    if (sc.graph && sc.graph.friendlyScript) return sc.graph.friendlyScript;
+    return getSceneStandardScript(sc);
+  }
+
+  function getSavedCustomForConv(conv) {
+    const found = [];
+    (conv.scenes || []).forEach(sc => {
+      const txt = (state.graphPersonalByScene && state.graphPersonalByScene[sc.id]) || '';
+      if (txt.trim()) found.push({ scene: sc, text: txt.trim() });
+    });
+    return found;
+  }
+
+  function getTotalSavedCustomCount() {
+    return Object.values(state.graphPersonalByScene || {}).filter(v => String(v || '').trim()).length;
+  }
+
+  function getScenePrinciples(sc) {
+    const g = sc.graph || {};
+    if (Array.isArray(g.principles) && g.principles.length) return g.principles;
+    return [{ title: sc.suggestLabel, source: sc.sourceFull, why: sc.sourceSummary }];
+  }
+
+  function renderHighlightedQuote(text, phrase) {
+    const raw = String(text || '');
+    const target = String(phrase || '').trim();
+    if (!target || !raw.includes(target)) return escHtml(raw);
+    const idx = raw.indexOf(target);
+    const before = raw.slice(0, idx);
+    const match = raw.slice(idx, idx + target.length);
+    const after = raw.slice(idx + target.length);
+    return `${escHtml(before)}<span class="flow-quote-mark">${escHtml(match)}</span>${escHtml(after)}`;
+  }
+
+  function renderRedHighlightedQuote(text, phrase) {
+    const raw = String(text || '');
+    const target = String(phrase || '').trim();
+    if (!target || !raw.includes(target)) return escHtml(raw);
+    const idx = raw.indexOf(target);
+    const before = raw.slice(0, idx);
+    const match = raw.slice(idx, idx + target.length);
+    const after = raw.slice(idx + target.length);
+    return `${escHtml(before)}<span class="v2-quote-mark-red">${escHtml(match)}</span>${escHtml(after)}`;
+  }
+
+  function getVisitedMap(convId) {
+    if (!state.visitedByConv[convId]) state.visitedByConv[convId] = {};
+    return state.visitedByConv[convId];
+  }
+
+  function getVisitedCount(conv) {
+    const map = getVisitedMap(conv.id);
+    return (conv.scenes || []).filter(sc => !!map[sc.id]).length;
+  }
+
+  function markProblemVisited(convId, sceneId) {
+    const map = getVisitedMap(convId);
+    map[sceneId] = true;
+  }
+
+  function getSurroundingTurns(conv, sc) {
+    const turns = conv.dialogueTurns || [];
+    const targetIdx = turns.findIndex(t => t.sceneIdx === sc.index - 1);
+    if (targetIdx < 0) return [];
+    const start = Math.max(0, targetIdx - 1);
+    const end = Math.min(turns.length, targetIdx + 2);
+    return turns.slice(start, end).map((t, offset) => ({
+      ...t,
+      isCurrent: start + offset === targetIdx
+    }));
+  }
+
+  function highlightMasked(conv, text, isRevealed) {
+    const tokens = [];
+    let working = String(text);
+    conv.redactions.forEach((r, idx) => {
+      const marker = `__MITRA_TOK_${idx}__`;
+      if (isRevealed) {
+        const re = new RegExp(escapeRegExp(r.raw), 'g');
+        if (re.test(working)) {
+          working = working.replace(re, marker);
+          tokens.push({ marker, html: `<span class="raw-token-exposed">${escHtml(r.raw)}</span>` });
+        }
+      } else {
+        const bracketed = r.masked.startsWith('[') ? r.masked : `[${r.masked}]`;
+        const reB = new RegExp(escapeRegExp(bracketed), 'g');
+        if (reB.test(working)) {
+          working = working.replace(reB, marker);
+          tokens.push({ marker, html: `<span class="redacted-token">${escHtml(bracketed)}</span>` });
+        } else if (!r.masked.startsWith('[')) {
+          const reBare = new RegExp(escapeRegExp(r.masked), 'g');
+          if (reBare.test(working)) {
+            working = working.replace(reBare, marker);
+            tokens.push({ marker, html: `<span class="redacted-token">[${escHtml(r.masked)}]</span>` });
+          }
+        }
+      }
+    });
+    let safe = escHtml(working);
+    tokens.forEach(t => { safe = safe.split(t.marker).join(t.html); });
+    return safe;
+  }
+
+  function getRedactionSummary(conv) {
+    const counts = {};
+    conv.redactions.forEach(r => { counts[r.kind] = (counts[r.kind] || 0) + 1; });
+    return Object.entries(counts).map(([k, n]) => `${k} ${n}`).join(' · ');
+  }
+
+  function buildServerPayload(conv) {
+    return {
+      sessionHash: `sha256:${conv.sessionId}_anon`,
+      duration: conv.duration,
+      chapterCount: conv.chapters.length,
+      redactedUtterances: conv.utterances.map(u => {
+        const fixed = !!conv.speakerFixedIds[u.id];
+        const match = (u.speakerLabel || '').match(/([A-Z])$/);
+        return {
+          speaker: (u.speaker === 'me' || fixed) ? 'me' : (u.speaker === 'unknown' ? 'unconfirmed' : `person_${match ? match[1] : 'A'}`),
+          startMs: u.startMs,
+          text: u.maskedText
+        };
+      }),
+      prosody: {
+        pauseMs: conv.prosody.pauseMs,
+        speechRateSylPerSec: conv.prosody.speechRateSylPerSec,
+        overlapCount: conv.prosody.overlapCount
+      },
+      candidates: conv.scenes.map(sc => ({
+        id: sc.id, at: sc.title, mine: sc.mineLabel, suggest: sc.suggestLabel, source: sc.sourceShort
+      }))
+    };
+  }
+
+  function buildReportPayload(conv) {
+    const rep = conv.report || {};
+    const savedCustom = getSavedCustomForConv(conv).map(x => ({
+      scene: x.scene.index,
+      at: x.scene.stamp,
+      text: x.text
+    }));
+    return {
+      sessionHash: `sha256:${conv.sessionId}_anon`,
+      ...(conv.corpusId ? { corpusId: conv.corpusId } : {}),
+      label: conv.label,
+      duration: conv.duration,
+      relation: conv.relation,
+      chapterCount: conv.chapters.length,
+      totalTurnCount: conv.totalTurnCount || conv.dialogueTurns.length,
+      speakingShare: rep.speakingShare || null,
+      prosody: {
+        pauseMs: conv.prosody.pauseMs,
+        speechRateSylPerSec: conv.prosody.speechRateSylPerSec,
+        overlapCount: conv.prosody.overlapCount
+      },
+      intentText: conv.intentText,
+      headline: rep.headline || '',
+      perceivedImpact: rep.perceivedImpact || '',
+      keyAlternative: rep.keyAlternative || '',
+      savedAlternatives: savedCustom,
+      strengths: rep.strengths || [],
+      turningPoints: conv.scenes.map(s => ({
+        index: s.index, at: s.stamp, title: s.title, mine: s.mineLabel, suggest: s.suggestLabel, source: s.sourceShort
+      })),
+      nextExperiment: rep.nextExperiment || '',
+      sources: Array.from(new Set(conv.scenes.map(s => s.sourceFull)))
+    };
+  }
+
+  function copyReportSummary(conv) {
+    const rep = conv.report;
+    if (!rep) return;
+    const savedCustom = getSavedCustomForConv(conv);
+    const altLine = savedCustom.length
+      ? `내가 저장한 대안 표현: “${savedCustom[0].text}”`
+      : `다르게 열어볼 한 문장: ${rep.keyAlternative}`;
+    const text = [
+      `[MITRA 대화 종합 리포트] ${conv.label} (${conv.duration} · ${conv.relation})`,
+      '',
+      `요약: ${rep.headline}`,
+      `발화 균형: 나 ${rep.speakingShare.mePct}% / 상대 ${rep.speakingShare.otherPct}%`,
+      `대화 호흡: 최대 침묵 ${conv.prosody.pauseLabel} · 말 속도 ${conv.prosody.rateLabel} · 말 겹침 ${conv.prosody.overlapLabel}`,
+      '',
+      `내 의도: ${conv.intentText}`,
+      `[추정] 상대에게 들렸을 인상: ${rep.perceivedImpact}`,
+      altLine,
+      '',
+      '잘 이어진 점:',
+      ...(rep.strengths || []).map(st => `- (${st.at}) ${st.text}`),
+      '',
+      `다음 대화 실험: ${rep.nextExperiment}`
+    ].join('\n');
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (_) {}
+      document.body.removeChild(ta);
+      showToast('리포트 요약을 복사했어요.');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast('리포트 요약을 복사했어요.'), fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function bumpWeeklyReviewCount(conv, sceneId) {
+    if (!sceneId || state.reviewedScenesThisSession[sceneId]) return;
+    state.reviewedScenesThisSession[sceneId] = true;
+    const cw = state.weeklyRhythm[0];
+    if (!cw) return;
+    const todayIdx = cw.days.findIndex(d => d.isToday);
+    if (todayIdx >= 0) {
+      cw.days[todayIdx].count += 1;
+      cw.days[todayIdx].note = `오늘 · ${conv.label} 복기·리포트 저장`;
+      const total = cw.days.reduce((acc, d) => acc + d.count, 0);
+      cw.avgLabel = `이번 주 ${total}회 복기`;
+    }
+  }
+
+  function openConversation(convId, initialMode, fromScreen = 'home') {
+    const conv = state.conversations.find(c => c.id === convId);
+    if (!conv) return;
+    state.activeConvId = conv.id;
+    state.returnScreen = fromScreen || 'home';
+    state.sceneIdx = 0;
+    state.deckPage = 0;
+    state.deckEditing = false;
+    state.deckSaveNotice = '';
+    lastDeckScrollTops = [0, 0, 0];
+    const arc = (conv.report && conv.report.chapterArc) || [];
+    const peakIdx = arc.findIndex(item => item.level === 3);
+    state.selectedArcIdx = peakIdx >= 0 ? peakIdx : 0;
+    state.verifyShowAll = false;
+    state.verifyDetailsOpen = false;
+    state.reportSections = { intent: false, export: false };
+    state.deIdRevealed = false;
+    if (initialMode === 'report' && conv.status !== 'needs_verify') {
+      state.reviewMode = 'report';
+      state.screen = 'review';
+    } else if (conv.status === 'needs_verify') {
+      state.reviewMode = 'flow';
+      state.screen = 'verify';
+    } else if (conv.status === 'done') {
+      state.reviewMode = initialMode || 'report';
+      state.screen = 'review';
+    } else {
+      state.reviewMode = initialMode || 'flow';
+      state.screen = 'review';
+    }
+    render();
+  }
+
+  function getV2StatusLabel(sc, page) {
+    if (page === 0) return '대화 그래프';
+    return `지점 ${sc.index} · ${page === 1 ? '원칙' : '표현 예시'}`;
+  }
+
+  function getProgressPct() {
+    if (state.screen === 'verify') return 25;
+    if (state.reviewMode === 'report') return 100;
+    return state.deckPage === 0 ? 33 : (state.deckPage === 1 ? 66 : 100);
+  }
+
+  function updateVisitedDOM(conv) {
+    const badge = document.getElementById('v2-visited-badge');
+    const reportBtn = document.getElementById('v2-all-done-report');
+    const count = getVisitedCount(conv);
+    const total = conv.scenes.length;
+    if (badge) badge.textContent = `${count} / ${total} 확인`;
+    if (reportBtn) reportBtn.classList.toggle('is-hidden', count < total);
+    const map = getVisitedMap(conv.id);
+    document.querySelectorAll('.v2-problem-card').forEach(card => {
+      const idx = Number(card.dataset.idx);
+      const sc = conv.scenes[idx];
+      if (!sc) return;
+      const isVis = !!map[sc.id];
+      card.classList.toggle('is-visited', isVis);
+      const cta = card.querySelector('.v2-problem-cta');
+      if (cta) cta.textContent = isVis ? '확인함 ✓' : '원칙 보기 →';
+    });
+  }
+
+  function populateV2Problem(conv, idx) {
+    const safeIdx = Math.max(0, Math.min(idx, conv.scenes.length - 1));
+    state.sceneIdx = safeIdx;
+    const sc = conv.scenes[safeIdx];
+    const g = sc.graph || {};
+    const principles = getScenePrinciples(sc);
+    const standardText = getSceneStandardScript(sc);
+    const personalText = getScenePersonalScript(sc);
+    const anchorLine = g.anchorText || `지점 ${sc.index} · ${sc.stamp} — ${sc.mineText}`;
+
+    const titleEl = document.getElementById('v2-principles-title');
+    const anchorEl = document.getElementById('v2-anchor-quote');
+    const listEl = document.getElementById('v2-principles-list');
+    const tipEl = document.getElementById('v2-principles-tip');
+    const subEl = document.getElementById('v2-examples-sub');
+    const stdLabelEl = document.getElementById('v2-standard-label');
+    const stdQuoteEl = document.getElementById('v2-standard-quote');
+    const perLabelEl = document.getElementById('v2-personal-label');
+    const expQuoteEl = document.getElementById('v2-expected-quote');
+    const quoteView = document.getElementById('deck-friend-view');
+    const saveNotice = document.getElementById('deck-save-notice');
+
+    if (titleEl) titleEl.innerHTML = `이 지점에서 적용할<br/>원칙 ${principles.length}가지`;
+    if (anchorEl) anchorEl.textContent = anchorLine;
+    if (listEl) {
+      listEl.innerHTML = principles.map((p, i) => `
+        <article class="v2-paper-card">
+          <div class="v2-card-source">${escHtml(p.source)}</div>
+          <h3 class="v2-card-heading">${i + 1}. ${escHtml(p.title)}</h3>
+          <p class="v2-card-body">${escHtml(p.why)}</p>
+        </article>
+      `).join('');
+    }
+    if (tipEl) tipEl.textContent = g.actionTips || '';
+    if (subEl) subEl.textContent = g.structureLine || sc.suggestLabel;
+    if (stdLabelEl) stdLabelEl.textContent = g.standardLabel || '차분한 표현';
+    if (stdQuoteEl) stdQuoteEl.textContent = `“${standardText}”`;
+    if (perLabelEl) perLabelEl.textContent = g.personalLabel || '내 말투 표현';
+    if (expQuoteEl) expQuoteEl.textContent = g.principleExpected || g.principleExpectedCard || '';
+
+    state.deckEditing = false;
+    state.deckSaveNotice = '';
+    setDeckEditing(false);
+    if (saveNotice) saveNotice.classList.add('is-hidden');
+    if (quoteView) quoteView.textContent = `“${personalText}”`;
+
+    const pPage = document.getElementById('principlesPage');
+    const ePage = document.getElementById('examplesPage');
+    if (pPage) pPage.scrollTop = 0;
+    if (ePage) ePage.scrollTop = 0;
+    lastDeckScrollTops[1] = 0;
+    lastDeckScrollTops[2] = 0;
+  }
+
+  function goToDeckPage(targetPage, animateSheen = true) {
+    const conv = activeConv();
+    const sc = activeScene(conv);
+    const target = Math.max(0, Math.min(2, targetPage));
+    const prev = state.deckPage;
+    const dir = target - prev;
+    state.deckPage = target;
+
+    const track = document.getElementById('deck-track');
+    if (!track) {
+      render();
+      return;
+    }
+
+    track.style.transform = `translateX(-${target * 33.333333}%)`;
+
+    if (animateSheen && dir !== 0) {
+      const sheen = document.getElementById('deck-turn-sheen');
+      if (sheen) {
+        sheen.classList.remove('sweep-forward', 'sweep-back');
+        void sheen.offsetWidth;
+        sheen.classList.add(dir > 0 ? 'sweep-forward' : 'sweep-back');
+      }
+    }
+
+    const fill = document.getElementById('review-progress-fill');
+    if (fill) fill.style.width = `${getProgressPct()}%`;
+
+    const topStatus = document.getElementById('v2-top-status');
+    const guideBar = document.getElementById('v2-graph-guide');
+    const detailBar = document.getElementById('v2-detail-nav');
+    const prevBtn = document.getElementById('deck-prev-btn');
+    const nextBtn = document.getElementById('deck-next-btn');
+    const nextIconArrow = document.getElementById('next-icon-arrow');
+    const nextTextGraph = document.getElementById('next-text-graph');
+    const dotPrinciples = document.getElementById('dot-principles');
+    const dotExamples = document.getElementById('dot-examples');
+    const hint = document.getElementById('deck-next-hint');
+
+    if (topStatus) topStatus.textContent = getV2StatusLabel(sc, target);
+
+    if (target === 0) {
+      if (guideBar) guideBar.classList.remove('is-hidden');
+      if (detailBar) detailBar.classList.add('is-hidden');
+    } else {
+      if (guideBar) guideBar.classList.add('is-hidden');
+      if (detailBar) detailBar.classList.remove('is-hidden');
+
+      const isPrinciples = target === 1;
+      if (dotPrinciples) dotPrinciples.classList.toggle('is-active', isPrinciples);
+      if (dotExamples) dotExamples.classList.toggle('is-active', !isPrinciples);
+      if (hint) hint.textContent = isPrinciples ? '다음: 구체적인 표현 예시' : '다른 문제 지점 보기';
+      if (prevBtn) {
+        prevBtn.disabled = false;
+        prevBtn.setAttribute('aria-label', isPrinciples ? '대화 그래프로 돌아가기' : '적용할 원칙으로 돌아가기');
+      }
+      if (nextIconArrow) nextIconArrow.classList.toggle('is-hidden', !isPrinciples);
+      if (nextTextGraph) nextTextGraph.classList.toggle('is-hidden', isPrinciples);
+      if (nextBtn) {
+        nextBtn.setAttribute('aria-label', isPrinciples ? '구체적인 표현 예시 보기' : '대화 그래프로 돌아가기');
+      }
+    }
+  }
+
+  function themeGhostBtn() {
+    const isLight = state.theme === 'light';
+    return `
+      <button type="button" class="ghost-icon-btn" data-act="toggle-theme" aria-label="${isLight ? '야간 모드로 전환' : '주간 모드로 전환'}" title="${isLight ? '야간 모드' : '주간 모드'}">
+        ${isLight ? ICONS.moon : ICONS.sun}
+      </button>
+    `;
+  }
+
+  /* ---------------- Screen 01: Splash ---------------- */
+  function viewSplash() {
+    return `
+      <div class="splash-view">
+        <div class="splash-top">${themeGhostBtn()}</div>
+        <div class="splash-center">
+          <h1 class="splash-wordmark">MITRA</h1>
+          <p class="splash-tagline m-keep">
+            오늘의 대화를 흐름으로 돌아보고<br />
+            나만의 대화 리포트를 차곡차곡 쌓아요
+          </p>
+          <span class="splash-privacy-line">원본 음성은 기기에만 보관됩니다</span>
+        </div>
+        <div class="splash-actions">
+          <button type="button" class="btn-primary-pill" data-act="go-root" data-screen="home">시작하기</button>
+          <button type="button" class="quiet-link-btn" data-act="go-root" data-screen="reports">대화 리포트 보기</button>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ---------------- Root Screen 1: Home ---------------- */
+  function viewHome() {
+    const showcase = state.conversations.filter(c => !c.isCorpus);
+    const corpusAll = state.conversations.filter(c => c.isCorpus);
+    const corpusTopics = ['전체', '건강·교육', '스포츠', '엔터테인먼트', '금융·과학·환경'];
+    const filteredCorpus = state.corpusTopicFilter === '전체'
+      ? corpusAll
+      : corpusAll.filter(c => c.topicGroup === state.corpusTopicFilter);
+
+    const hero = showcase.find(c => c.status === 'ready')
+              || showcase.find(c => c.status === 'needs_verify')
+              || showcase[0]
+              || null;
+    const rest = hero ? showcase.filter(c => c.id !== hero.id) : showcase;
+    const nudgeNote = hero
+      ? (hero.status === 'needs_verify'
+          ? '약 1분 확인 후 대화 그래프로 이동'
+          : `빨간 테두리 발화 ${hero.scenes.length}곳 · 원칙 + 표현 예시 + 리포트`)
+      : '';
+
+    return `
+      <div class="app-view">
+        <div class="app-scroll-area has-slim-dock">
+          <div class="screen-pad" style="gap: 24px; padding-top: 16px;">
+            ${hero ? `
+              <section class="editorial-card" style="padding: 22px 20px 20px; gap: 14px;" aria-label="오늘 돌아볼 대화">
+                <div class="row-between">
+                  <span class="m-label-accent">오늘 돌아볼 대화</span>
+                  <span class="m-mono" style="color: var(--ink-muted);">${hero.recordedAt} · ${hero.duration}</span>
+                </div>
+                <div class="stack-xs" style="gap: 5px;">
+                  <h1 class="m-display m-keep">${escHtml(hero.label)}</h1>
+                  <p class="m-ui m-keep" style="color: var(--ink-secondary); margin: 0;">${escHtml(hero.relation)} · ${escHtml(hero.statusDetail)}</p>
+                </div>
+                <button type="button" class="btn-primary-pill" data-act="open-conv" data-id="${hero.id}">
+                  ${hero.status === 'needs_verify' ? '1분 확인하고 그래프 보기' : '대화 그래프 보기'}
+                </button>
+                <p class="hero-nudge">${escHtml(nudgeNote)}</p>
+              </section>
+            ` : ''}
+
+            <section class="stack-xs" style="gap: 8px;" aria-label="지난 대화">
+              <div class="row-between" style="padding: 0 2px;">
+                <h2 class="m-section-title" style="color: var(--ink-secondary); font-weight: 600;">지난 대화</h2>
+                <span class="m-mono" style="color: var(--ink-muted);">${rest.length}</span>
+              </div>
+              <div class="log-sheet">
+                ${rest.map(c => {
+                  const isVerify = c.status === 'needs_verify';
+                  const isReady = c.status === 'ready';
+                  const actionLabel = isVerify ? '1분 확인' : (isReady ? '복기' : '리포트');
+                  return `
+                    <button type="button" class="log-entry" data-act="open-conv" data-id="${c.id}">
+                      <div class="stack-xs" style="min-width: 0; gap: 2px;">
+                        <span class="log-title">${escHtml(c.label)}</span>
+                        <span class="log-meta">${c.recordedAt} · ${escHtml(c.relation)} · ${c.duration}</span>
+                      </div>
+                      <span class="log-action ${isReady || isVerify ? 'is-ready' : ''}">
+                        ${actionLabel} ${ICONS.chevronRight}
+                      </span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+
+            ${corpusAll.length ? `
+              <section class="stack-xs" style="gap: 8px;" aria-label="실제 대화 데이터셋">
+                <button type="button" class="accordion-trigger" style="padding: 12px 2px; border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft);" data-act="toggle-corpus" aria-expanded="${state.corpusOpen}">
+                  <div class="accordion-trigger-meta">
+                    <span class="accordion-title" style="font-size: 13px; color: var(--ink-secondary);">실제 대화 데이터셋 · ${corpusAll.length}건</span>
+                    <span class="accordion-sub">비식별 한국어 일상 대화 코퍼스</span>
+                  </div>
+                  <span class="accordion-chevron">${state.corpusOpen ? ICONS.chevronUp : ICONS.chevronDown}</span>
+                </button>
+                ${state.corpusOpen ? `
+                  <div class="stack-sm" style="gap: 10px;">
+                    <div class="filter-bar-plain">
+                      <div class="filter-scroll" role="tablist" aria-label="주제 필터">
+                        ${corpusTopics.map(tp => `
+                          <button type="button" class="filter-underline-tab ${state.corpusTopicFilter === tp ? 'is-active' : ''}" data-act="corpus-topic" data-val="${escHtml(tp)}">${escHtml(tp)}</button>
+                        `).join('')}
+                      </div>
+                    </div>
+                    <div class="log-sheet" style="border-top: 0;">
+                      ${filteredCorpus.map(c => `
+                        <button type="button" class="log-entry" data-act="open-conv" data-id="${c.id}">
+                          <div class="stack-xs" style="min-width: 0; gap: 2px;">
+                            <span class="log-title">${escHtml(c.label)}</span>
+                            <span class="log-meta">${escHtml(c.topicLabel)} · ${c.duration} · ${c.totalTurnCount}발화 · 겹침 ${escHtml(c.prosody.overlapLabel)}</span>
+                          </div>
+                          <span class="log-action is-ready">복기 ${ICONS.chevronRight}</span>
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+              </section>
+            ` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ---------------- Root Screen 2: Reports Hub ---------------- */
+  function viewReports() {
+    const currentWeek = state.weeklyRhythm[0];
+    const week = state.weeklyRhythm[state.rhythmWeekIdx] || currentWeek;
+    const maxCount = week ? Math.max(2, ...week.days.map(d => d.count)) : 2;
+    const maxCurrentCount = currentWeek ? Math.max(2, ...currentWeek.days.map(d => d.count)) : 2;
+    const goalPx = Math.round(((week ? week.goalPerDay : 1) / maxCount) * 104);
+    const goalLineBottomPx = 30 + goalPx;
+    const selectedDay = week ? (week.days[state.selectedRhythmDayIdx] || week.days[0]) : null;
+    const canPrev = state.rhythmWeekIdx < state.weeklyRhythm.length - 1;
+    const canNext = state.rhythmWeekIdx > 0;
+
+    const featured = DATA.featuredReportInsight || {
+      eyebrow: '반복된 패턴',
+      title: '공감·질문 전 해결책이 먼저 나감',
+      countLabel: '최근 4건 중 3건'
+    };
+    const savedCustomCount = getTotalSavedCustomCount();
+    const showcase = state.conversations.filter(c => !c.isCorpus);
+    const listConvs = state.reportListFilter === 'all' ? state.conversations : showcase;
+
+    return `
+      <div class="app-view">
+        <div class="app-scroll-area has-slim-dock">
+          <div class="screen-pad" style="gap: 14px; padding-top: 12px;">
+            <section class="insight-grid" aria-label="복기 요약">
+              <div class="insight-card is-sand">
+                <div class="stack-xs">
+                  <span class="insight-eyebrow">주간 연속</span>
+                  <span class="insight-value">${currentWeek ? currentWeek.streakDays : 0}일 연속</span>
+                </div>
+                <div class="insight-mini-bars" aria-hidden="true">
+                  ${(currentWeek ? currentWeek.days : []).map(d => {
+                    const pct = d.count > 0 ? Math.max(34, Math.round((d.count / maxCurrentCount) * 100)) : 20;
+                    return `<span class="insight-mini-bar ${d.count > 0 ? 'is-filled' : ''}" style="height:${pct}%;"></span>`;
+                  }).join('')}
+                </div>
+                <span class="insight-footer">${currentWeek ? escHtml(currentWeek.avgLabel) : ''}</span>
+              </div>
+
+              <div class="insight-card is-stone">
+                <div class="stack-xs">
+                  <span class="insight-eyebrow">${escHtml(featured.eyebrow)}</span>
+                  <span class="insight-title">${escHtml(featured.title)}</span>
+                </div>
+                <div class="row-between" style="width:100%;">
+                  <span class="insight-footer">${escHtml(featured.countLabel)}</span>
+                  <span class="m-micro" style="color:var(--ink-secondary);">저장 ${savedCustomCount}건</span>
+                </div>
+              </div>
+            </section>
+
+            ${week ? `
+              <section class="editorial-card" style="gap: 12px;" aria-label="주간 복기 리듬">
+                <div class="week-switcher">
+                  <button type="button" class="ghost-icon-btn" data-act="rhythm-prev" aria-label="이전 주" ${!canPrev ? 'disabled' : ''}>${ICONS.chevronLeft}</button>
+                  <div class="stack-xs" style="align-items:center;gap:0;">
+                    <span class="week-range-text">${escHtml(week.range)}</span>
+                    <span class="m-micro" style="color:var(--ink-muted);">${escHtml(week.label)} · ${escHtml(week.avgLabel.replace(week.label + ' ', ''))}</span>
+                  </div>
+                  <button type="button" class="ghost-icon-btn" data-act="rhythm-next" aria-label="다음 주" ${!canNext ? 'disabled' : ''}>${ICONS.chevronRight}</button>
+                </div>
+                <div class="rhythm-chart">
+                  <div class="rhythm-goal-line" style="bottom:${goalLineBottomPx}px;">
+                    <span class="rhythm-goal-label">목표 ${week.goalPerDay}회</span>
+                  </div>
+                  <div class="rhythm-bars">
+                    ${week.days.map((d, i) => {
+                      const heightPx = d.count > 0 ? Math.max(22, Math.round((d.count / maxCount) * 104)) : 12;
+                      const isSelected = i === state.selectedRhythmDayIdx;
+                      return `
+                        <button type="button" class="rhythm-day-btn ${d.isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''}"
+                          data-act="select-rhythm-day" data-idx="${i}" aria-label="${d.date} ${d.day}요일 ${d.count}회">
+                          <span class="rhythm-bar-track">
+                            <span class="rhythm-bar ${d.count > 0 ? 'is-filled' : ''} ${isSelected ? 'is-selected' : ''}" style="height:${heightPx}px;"></span>
+                          </span>
+                          <span class="rhythm-day-label">${d.day}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+                ${selectedDay ? `
+                  <div class="rhythm-readout-plain">
+                    <span class="m-keep">${selectedDay.date}(${selectedDay.day}) · ${escHtml(selectedDay.note)}</span>
+                    <span class="m-mono" style="color:var(--accent-forest);font-weight:700;white-space:nowrap;">${selectedDay.count}회</span>
+                  </div>
+                ` : ''}
+              </section>
+            ` : ''}
+
+            <section class="stack-xs" style="gap: 8px;" aria-label="대화별 종합 리포트">
+              <div class="filter-bar-plain">
+                <div class="filter-scroll" role="tablist" aria-label="리포트 필터">
+                  <button type="button" class="filter-underline-tab ${state.reportListFilter === 'showcase' ? 'is-active' : ''}" data-act="report-list-filter" data-val="showcase">내 대화 (${showcase.length})</button>
+                  <button type="button" class="filter-underline-tab ${state.reportListFilter === 'all' ? 'is-active' : ''}" data-act="report-list-filter" data-val="all">전체 (${state.conversations.length})</button>
+                </div>
+                <button type="button" class="text-action-btn" data-act="open-json" data-tab="all-reports">${ICONS.code} JSON</button>
+              </div>
+              <div class="log-sheet" style="border-top: 0;">
+                ${listConvs.map(c => {
+                  const rep = c.report || {};
+                  const share = rep.speakingShare || { mePct: 50, otherPct: 50 };
+                  return `
+                    <button type="button" class="report-log-entry" data-act="open-conv-report" data-id="${c.id}">
+                      <div class="row-between" style="width:100%;">
+                        <span class="log-title">${escHtml(c.label)}</span>
+                        <span class="log-action is-ready">리포트 ${ICONS.chevronRight}</span>
+                      </div>
+                      <span class="report-log-headline">${escHtml(rep.headline || c.summary)}</span>
+                      <span class="log-meta">나 ${share.mePct}% · 상대 ${share.otherPct}% · 침묵 ${escHtml(c.prosody.pauseLabel)} · 겹침 ${escHtml(c.prosody.overlapLabel)}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ---------------- Optional Verify Screen (S2) ---------------- */
+  function viewVerify() {
+    const conv = activeConv();
+    const unknownCount = conv.utterances.filter(u => u.speaker === 'unknown' && !conv.speakerFixedIds[u.id]).length;
+    const showRaw = state.deIdRevealed;
+    const visibleRows = state.verifyShowAll
+      ? conv.utterances
+      : conv.utterances.filter(u => u.speaker === 'unknown' || u.hasRedaction);
+
+    return `
+      <div class="app-view">
+        <div class="app-scroll-area">
+          <div class="screen-pad" style="gap: 16px;">
+            <section class="editorial-card is-flush" aria-label="비식별 보호 상태">
+              <div class="accordion-row" style="border-bottom: 0;">
+                <button type="button" class="accordion-trigger" data-act="toggle-verify-details" aria-expanded="${state.verifyDetailsOpen}">
+                  <div class="accordion-trigger-meta">
+                    <span class="accordion-title">${escHtml(getRedactionSummary(conv))} 가림 · 음성 0 KB</span>
+                    <span class="accordion-sub">원본 음성은 기기 밖으로 나가지 않아요</span>
+                  </div>
+                  <span class="accordion-chevron">${state.verifyDetailsOpen ? ICONS.chevronUp : ICONS.chevronDown}</span>
+                </button>
+                ${state.verifyDetailsOpen ? `
+                  <div class="accordion-body">
+                    <div class="row-between" style="padding-top: 8px; border-top: 1px solid var(--border-soft); font-size: 12px;">
+                      <span style="color: var(--ink-muted);">폰 보관</span>
+                      <span style="font-weight: 600;">원본 음성 · 실명 맵</span>
+                    </div>
+                    <div class="row-between" style="font-size: 12px;">
+                      <span style="color: var(--accent-forest); font-weight: 600;">분석 요청</span>
+                      <span style="color: var(--accent-forest); font-weight: 600;">비식별 텍스트만</span>
+                    </div>
+                    <div class="row-between" style="padding-top: 8px; border-top: 1px solid var(--border-soft);">
+                      <button type="button" class="text-action-btn" data-act="toggle-verify-all">
+                        ${state.verifyShowAll ? '확인 필요만 보기' : `전체 ${conv.utterances.length}줄 보기`}
+                      </button>
+                      <button type="button" class="text-action-btn is-accent" data-act="open-json" data-tab="payload">
+                        ${ICONS.code} 전송 JSON
+                      </button>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            </section>
+
+            <section class="editorial-card" style="padding: 16px 18px 8px; gap: 6px;" aria-label="화자 확인 목록">
+              <div class="row-between" style="padding-bottom: 6px;">
+                <span class="m-label" style="color: ${unknownCount > 0 ? 'var(--accent-forest)' : 'var(--ink-muted)'};">
+                  ${unknownCount > 0 ? `화자 확인 ${unknownCount}건 남음` : '모두 확인됨'}
+                </span>
+                <button type="button" class="text-action-btn" id="hold-reveal-btn">
+                  ${showRaw ? '손 떼면 가림' : '길게 눌러 원문 대조'}
+                </button>
+              </div>
+              <div>
+                ${visibleRows.map(u => {
+                  const fixed = !!conv.speakerFixedIds[u.id];
+                  const isUnknown = u.speaker === 'unknown' && !fixed;
+                  const spkLabel = fixed ? '나' : (u.speaker === 'other' && showRaw ? '상대' : u.speakerLabel);
+                  return `
+                    <article class="triage-item ${isUnknown ? 'is-unknown' : ''}">
+                      <div class="row-between">
+                        ${u.speaker === 'unknown' ? `
+                          <button type="button" class="speaker-btn" data-act="fix-speaker" data-uid="${u.id}">
+                            ${fixed ? '나로 교정됨' : "확인 필요 · '나'로 지정"}
+                          </button>
+                        ` : `<span class="speaker-text ${u.speaker === 'me' ? 'is-me' : ''}">${escHtml(spkLabel)}</span>`}
+                        <span class="m-mono" style="color: var(--ink-muted);">${u.at}</span>
+                      </div>
+                      <p class="m-body">${highlightMasked(conv, showRaw ? u.rawText : u.maskedText, showRaw)}</p>
+                    </article>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+
+            <section class="editorial-card" style="gap: 8px;" aria-label="그때의 내 의도">
+              <label for="intent-box" class="m-label">그때의 내 의도 (한 줄)</label>
+              <input id="intent-box" type="text" class="mitra-input" value="${escHtml(conv.intentText)}" />
+            </section>
+          </div>
+        </div>
+
+        <div class="slim-footer">
+          <button type="button" class="btn-primary-pill" data-act="finish-verify">확인 완료 · 흐름도 보기</button>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ---------------- Archival Paper Conversation Graph v2 ---------------- */
+  function buildV2GraphNodes(conv) {
+    if (Array.isArray(conv.graphNodes) && conv.graphNodes.length) {
+      return { nodes: conv.graphNodes, endLabel: conv.graphEndLabel || '설득 실패 · 대화 종료' };
+    }
+    const nodes = [];
+    let lastEnd = '대화 종료';
+    (conv.scenes || []).forEach((sc, i) => {
+      const g = sc.graph || {};
+      nodes.push({
+        kind: 'paper',
+        kicker: g.sceneSpeaker || '상대의 발언',
+        time: g.sceneAt || sc.stamp,
+        quote: g.sceneQuote || '',
+        meta: '상태 (추정): ' + (g.sceneState || (sc.mdp && sc.mdp.stateLabel) || '')
+      });
+      nodes.push({ kind: 'problem', sceneIdx: i });
+      nodes.push({
+        kind: 'muted',
+        kicker: g.actualReactionSpeaker || '상대 반응',
+        time: g.actualReactionAt || sc.stamp,
+        quote: g.actualReaction || '',
+        meta: g.actualReactionCue || g.actualEndTag || ''
+      });
+      if (g.actualEndTag) lastEnd = g.actualEndTag;
+    });
+    return { nodes, endLabel: lastEnd };
+  }
+
+  function renderV2ConnSvg(prevKind, nextKind) {
+    let topFill = 'var(--v2-paper-bg)';
+    let topStroke = 'var(--v2-ink)';
+    if (prevKind === 'problem') {
+      topFill = 'var(--v2-alert-bg)';
+      topStroke = 'var(--v2-alert-red)';
+    } else if (prevKind === 'muted') {
+      topFill = 'var(--v2-paper-muted)';
+      topStroke = 'var(--v2-ink)';
+    }
+    let botAttrs = 'r="2.3" fill="var(--v2-paper-muted)" stroke="var(--v2-ink)" stroke-width="1.3"';
+    if (nextKind === 'problem') {
+      botAttrs = 'r="2.5" fill="var(--v2-alert-red)"';
+    } else if (nextKind === 'paper') {
+      botAttrs = 'r="2.3" fill="var(--v2-paper-card)" stroke="var(--v2-ink)" stroke-width="1.3"';
+    }
+    return `
+      <svg class="v2-conn-svg" height="22" viewBox="0 0 340 22" fill="none" aria-hidden="true">
+        <line x1="170" y1="3" x2="170" y2="19" stroke="var(--v2-ink)" stroke-width="1.5" stroke-dasharray="2 4"/>
+        <circle cx="170" cy="3.5" r="2.3" fill="${topFill}" stroke="${topStroke}" stroke-width="1.3"/>
+        <circle cx="170" cy="18.5" ${botAttrs}/>
+      </svg>
+    `;
+  }
+
+  function renderV2EndSvg(label) {
+    return `
+      <svg class="v2-conn-svg" height="26" viewBox="0 0 340 26" fill="none" aria-hidden="true">
+        <line x1="170" y1="2" x2="170" y2="10" stroke="var(--v2-ink)" stroke-width="1.4" stroke-dasharray="2 3"/>
+        <line x1="160" y1="10" x2="180" y2="10" stroke="var(--v2-ink)" stroke-width="1.8"/>
+        <text x="170" y="23" text-anchor="middle" font-size="12" font-weight="600" fill="var(--v2-ink-body)">${escHtml(label)}</text>
+      </svg>
+    `;
+  }
+
+  function viewReviewFlow(conv, sc) {
+    const g = sc.graph || {};
+    const principles = getScenePrinciples(sc);
+    const standardText = getSceneStandardScript(sc);
+    const personalText = getScenePersonalScript(sc);
+    const page = state.deckPage || 0;
+    const isPrinciples = page === 1;
+    const visitedMap = getVisitedMap(conv.id);
+    const visitedCount = getVisitedCount(conv);
+    const totalProblems = conv.scenes.length;
+    const place = (conv.scenes[0] && conv.scenes[0].graph && conv.scenes[0].graph.scenePlace) || conv.relation;
+    const { nodes, endLabel } = buildV2GraphNodes(conv);
+    const anchorLine = g.anchorText || `지점 ${sc.index} · ${sc.stamp} — ${sc.mineText}`;
+
+    const graphHtml = nodes.map((n, idx) => {
+      const conn = idx > 0 ? renderV2ConnSvg(nodes[idx - 1].kind, n.kind) : '';
+      if (n.kind === 'problem') {
+        const ps = conv.scenes[n.sceneIdx];
+        const pg = (ps && ps.graph) || {};
+        const isVis = ps ? !!visitedMap[ps.id] : false;
+        return `${conn}
+          <button id="problem-${ps.index}" type="button" class="v2-problem-card${isVis ? ' is-visited' : ''}" data-act="v2-open-problem" data-idx="${n.sceneIdx}">
+            <div class="v2-card-row">
+              <span class="v2-problem-kicker">● 막힌 지점 ${ps.index} · 나의 발화</span>
+              <span class="v2-card-time tnum">${escHtml(ps.stamp)}</span>
+            </div>
+            <p class="v2-card-quote">${renderRedHighlightedQuote(ps.mineText, pg.highlightPhrase)}</p>
+            <div class="v2-problem-foot">
+              <span class="v2-problem-cues">${escHtml(pg.actualCue || ps.prosodyLine)}</span>
+              <span class="v2-problem-cta" data-cta-idx="${n.sceneIdx}">${isVis ? '확인함 ✓' : '원칙 보기 →'}</span>
+            </div>
+          </button>
+        `;
+      }
+      const cls = n.kind === 'muted' ? 'v2-paper-card is-muted-dashed' : 'v2-paper-card';
+      return `${conn}
+        <div class="${cls}">
+          <div class="v2-card-row">
+            <span class="v2-card-kicker">${escHtml(n.kicker)}</span>
+            <span class="v2-card-time tnum">${escHtml(n.time)}</span>
+          </div>
+          <p class="v2-card-quote">${escHtml(n.quote)}</p>
+          ${n.meta ? `<p class="v2-card-meta">${escHtml(n.meta)}</p>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="v2-flow-shell">
+        <div id="deck-viewport" class="v2-deck-viewport">
+          <div id="deck-turn-sheen" class="v2-turn-sheen" aria-hidden="true"></div>
+
+          <div id="deck-track" class="v2-deck-track" style="transform: translateX(-${page * 33.333333}%);">
+            <!-- SCREEN 1: 대화 그래프 (빨간 테두리 문제 지점 선택) -->
+            <section id="graphPage" class="v2-deck-page" aria-label="대화 그래프: 빨간 테두리 발화 선택">
+              <div class="v2-page-head">
+                <h2 class="v2-page-title">어디서 대화가 막혔을까</h2>
+                <p class="v2-page-sub tnum">${escHtml(place)} · 문제 지점 ${totalProblems}곳</p>
+              </div>
+              <div class="v2-page-content">
+                ${graphHtml}
+                ${renderV2EndSvg(endLabel)}
+              </div>
+            </section>
+
+            <!-- SCREEN 2: 선택한 지점의 적용 원칙 -->
+            <section id="principlesPage" class="v2-deck-page" aria-label="선택한 지점의 적용할 원칙">
+              <div class="v2-page-head">
+                <h2 id="v2-principles-title" class="v2-page-title">이 지점에서 적용할<br/>원칙 ${principles.length}가지</h2>
+                <p id="v2-anchor-quote" class="v2-anchor-note">${escHtml(anchorLine)}</p>
+              </div>
+              <div id="v2-principles-list" class="v2-page-content is-centered v2-stack-gap">
+                ${principles.map((p, i) => `
+                  <article class="v2-paper-card">
+                    <div class="v2-card-source">${escHtml(p.source)}</div>
+                    <h3 class="v2-card-heading">${i + 1}. ${escHtml(p.title)}</h3>
+                    <p class="v2-card-body">${escHtml(p.why)}</p>
+                  </article>
+                `).join('')}
+              </div>
+              <p id="v2-principles-tip" class="v2-page-foot with-rule">${escHtml(g.actionTips || '')}</p>
+            </section>
+
+            <!-- SCREEN 3: 선택한 지점의 구체적인 표현 예시 -->
+            <section id="examplesPage" class="v2-deck-page" aria-label="선택한 지점의 구체적인 표현 예시">
+              <div class="v2-page-head">
+                <h2 class="v2-page-title">이렇게 말해 보면<br/>어떨까요</h2>
+                <p id="v2-examples-sub" class="v2-page-sub">${escHtml(g.structureLine || sc.suggestLabel)}</p>
+              </div>
+              <div class="v2-page-content is-centered v2-stack-gap">
+                <article class="v2-paper-card">
+                  <div class="v2-card-row">
+                    <span id="v2-standard-label" class="v2-card-kicker">${escHtml(g.standardLabel || '차분한 표현')}</span>
+                    <span class="v2-card-time">문헌 표준안</span>
+                  </div>
+                  <p id="v2-standard-quote" class="v2-card-quote">“${escHtml(standardText)}”</p>
+                </article>
+
+                <article class="v2-paper-card is-featured">
+                  <div class="v2-card-row">
+                    <span id="v2-personal-label" class="v2-card-kicker">${escHtml(g.personalLabel || '내 말투 표현')}</span>
+                    <button type="button" class="v2-text-btn" data-act="deck-toggle-edit">${state.deckEditing ? '닫기' : '고치기'}</button>
+                  </div>
+                  <p id="deck-friend-view" class="v2-card-quote${state.deckEditing ? ' is-hidden' : ''}">“${escHtml(personalText)}”</p>
+                  <div id="deck-editor-wrap" class="v2-editor-wrap${state.deckEditing ? '' : ' is-hidden'}">
+                    <label for="deck-personal-input" class="m-label" style="color:var(--v2-ink-soft);">내 말투로 수정</label>
+                    <textarea id="deck-personal-input" rows="4" class="v2-editor-textarea">${escHtml(personalText)}</textarea>
+                    <div class="v2-editor-actions">
+                      <button type="button" class="v2-text-btn" data-act="deck-reset-edit">기본안 복원</button>
+                      <div class="v2-editor-actions-right">
+                        <button type="button" class="v2-text-btn" data-act="deck-cancel-edit">취소</button>
+                        <button type="button" class="v2-text-btn is-solid" data-act="deck-save-edit">저장</button>
+                      </div>
+                    </div>
+                  </div>
+                  <p id="deck-save-notice" class="v2-save-notice${state.deckSaveNotice ? '' : ' is-hidden'}">${escHtml(state.deckSaveNotice || '')}</p>
+                </article>
+
+                <div class="v2-paper-card is-muted-dashed">
+                  <div class="v2-card-kicker" style="margin-bottom: 5px;">예상 반응 (AI 추정)</div>
+                  <p id="v2-expected-quote" class="v2-card-body">${escHtml(g.principleExpected || g.principleExpectedCard || '')}</p>
+                  <p class="v2-card-meta">※ 실제 측정값이 아닌 원칙 기반 예상 시나리오입니다.</p>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <footer class="v2-bottom-nav">
+          <div id="v2-graph-guide" class="v2-graph-guide${page === 0 ? '' : ' is-hidden'}">
+            <div class="v2-guide-text">
+              <span class="v2-red-dot" aria-hidden="true"></span>
+              <span>빨간 테두리 발화를 눌러 원칙과 표현 보기</span>
+            </div>
+            <div class="v2-guide-right">
+              <span id="v2-visited-badge" class="v2-visited-badge tnum">${visitedCount} / ${totalProblems} 확인</span>
+              <button id="v2-all-done-report" type="button" class="v2-text-btn is-solid${visitedCount >= totalProblems ? '' : ' is-hidden'}" data-act="open-inline-report">리포트 →</button>
+            </div>
+          </div>
+
+          <div id="v2-detail-nav" class="v2-detail-nav${page === 0 ? ' is-hidden' : ''}">
+            <button id="deck-prev-btn" type="button" class="v2-nav-arrow is-secondary" data-act="deck-prev" aria-label="${isPrinciples ? '대화 그래프로 돌아가기' : '적용할 원칙으로 돌아가기'}">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <div class="v2-nav-center">
+              <div class="v2-dot-row" aria-hidden="true">
+                <span id="dot-principles" class="v2-sub-dot${isPrinciples ? ' is-active' : ''}"></span>
+                <span id="dot-examples" class="v2-sub-dot${!isPrinciples ? ' is-active' : ''}"></span>
+              </div>
+              <span id="deck-next-hint" class="v2-next-hint">${isPrinciples ? '다음: 구체적인 표현 예시' : '다른 문제 지점 보기'}</span>
+            </div>
+            <button id="deck-next-btn" type="button" class="v2-nav-arrow is-primary" data-act="deck-next" aria-label="${isPrinciples ? '구체적인 표현 예시 보기' : '대화 그래프로 돌아가기'}">
+              <svg id="next-icon-arrow" class="${isPrinciples ? '' : 'is-hidden'}" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span id="next-text-graph" class="${isPrinciples ? 'is-hidden' : ''}">그래프 ↺</span>
+            </button>
+          </div>
+        </footer>
+      </div>
+    `;
+  }
+
+  /* ---------------- Per-Conversation Comprehensive Report ---------------- */
+  function viewReviewReport(conv) {
+    const rep = conv.report;
+    if (!rep) {
+      return `<div class="screen-pad"><div class="editorial-card"><span class="m-ui" style="color:var(--ink-muted);">아직 생성된 리포트가 없어요.</span></div></div>`;
+    }
+    const arc = rep.chapterArc || [];
+    const safeArcIdx = Math.min(Math.max(0, state.selectedArcIdx || 0), Math.max(0, arc.length - 1));
+    const activeArc = arc[safeArcIdx];
+    const activeCh = activeArc ? conv.chapters.find(c => c.id === activeArc.chId) : null;
+    const sources = Array.from(new Set(conv.scenes.map(s => s.sourceFull)));
+    const arcHeight = (lvl) => lvl === 3 ? 62 : (lvl === 2 ? 42 : 24);
+    const sec = state.reportSections || { intent: false, export: false };
+    const savedCustom = getSavedCustomForConv(conv);
+
+    return `
+      <div class="app-scroll-area">
+        <div class="screen-pad" style="gap: 14px; padding-bottom: 24px;">
+          <section class="editorial-card" style="gap: 12px;" aria-label="대화 종합 요약">
+            <div class="row-between">
+              <span class="m-label-accent">종합 리포트</span>
+              <span class="m-mono" style="color: var(--ink-muted);">${conv.chapters.length}장 · ${conv.totalTurnCount || conv.dialogueTurns.length}발화</span>
+            </div>
+            <h2 class="report-headline">${escHtml(rep.headline)}</h2>
+            <p class="m-body" style="color: var(--ink-secondary);">${escHtml(rep.summary)}</p>
+            <div class="stack-xs" style="gap: 6px; padding-top: 2px;">
+              <div class="row-between" style="font-size: 12px; color: var(--ink-secondary);">
+                <span>발화 균형 · 나 ${rep.speakingShare.mePct}%</span>
+                <span>상대 ${rep.speakingShare.otherPct}%</span>
+              </div>
+              <div class="share-bar-track" role="img" aria-label="나 ${rep.speakingShare.mePct}% 상대 ${rep.speakingShare.otherPct}%">
+                <span class="share-bar-me" style="width:${rep.speakingShare.mePct}%;"></span>
+              </div>
+            </div>
+            <div class="metric-strip">
+              <div class="metric-cell">
+                <span class="m-label">최대 침묵</span>
+                <span class="metric-val">${escHtml(conv.prosody.pauseLabel)}</span>
+              </div>
+              <div class="metric-cell">
+                <span class="m-label">말 속도</span>
+                <span class="metric-val">${escHtml(conv.prosody.rateLabel)}</span>
+              </div>
+              <div class="metric-cell">
+                <span class="m-label">말 겹침</span>
+                <span class="metric-val">${escHtml(conv.prosody.overlapLabel)}</span>
+              </div>
+            </div>
+          </section>
+
+          <section id="report-problems-section" class="editorial-card" style="gap: 10px;" aria-label="막힌 지점 요약">
+            <div class="row-between">
+              <h3 class="m-section-title">막힌 지점 (${conv.scenes.length})</h3>
+              <span class="m-micro" style="color: var(--ink-muted);">탭해 원칙·표현 보기</span>
+            </div>
+            <div class="stack-xs" style="gap: 0;">
+              ${conv.scenes.map((s, i) => {
+                const sg = s.graph || {};
+                return `
+                  <button type="button" class="report-problem-row" data-act="jump-problem-from-report" data-idx="${i}">
+                    <div class="row-between" style="width: 100%;">
+                      <span class="m-mono" style="color: var(--v2-alert-red); font-weight: 700;">지점 0${s.index} · ${escHtml(s.stamp)}</span>
+                      <span class="report-problem-cta">원칙 보기 →</span>
+                    </div>
+                    <p class="report-problem-quote">${renderRedHighlightedQuote(s.mineText, sg.highlightPhrase)}</p>
+                    <span class="m-micro" style="color: var(--ink-secondary);">${escHtml(s.mineLabel)} → ${escHtml(s.suggestLabel)}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </section>
+
+          <section class="editorial-card" style="gap: 14px;" aria-label="핵심 피드백">
+            <h3 class="m-section-title">잘 이어진 점</h3>
+            <div class="stack-sm" style="gap: 10px;">
+              ${(rep.strengths || []).map(st => `
+                <div class="strength-row">
+                  <span class="m-mono" style="color: var(--accent-forest); font-weight: 600;">${escHtml(st.at)}</span>
+                  <p class="m-body" style="font-size: 13px;">${escHtml(st.text)}</p>
+                </div>
+              `).join('')}
+            </div>
+            <div class="hairline"></div>
+            <div class="stack-xs" style="gap: 6px;">
+              <span class="m-label-accent">${savedCustom.length ? '내가 저장한 대안 표현' : '다르게 열어볼 한 문장'}</span>
+              <div class="quote-accent">${savedCustom.length ? `“${escHtml(savedCustom[0].text)}”` : escHtml(rep.keyAlternative)}</div>
+            </div>
+            <div class="hairline"></div>
+            <div class="stack-xs" style="gap: 3px;">
+              <span class="m-label">다음 대화 실험</span>
+              <span class="detail-value is-strong">${escHtml(rep.nextExperiment)}</span>
+            </div>
+          </section>
+
+          <section class="editorial-card" style="gap: 12px;" aria-label="구간별 대화 흐름">
+            <div class="row-between">
+              <h3 class="m-section-title">구간별 흐름</h3>
+              <span class="m-label" style="font-weight: 500;">막대 탭해 보기</span>
+            </div>
+            <div class="arc-bars" style="grid-template-columns: repeat(${Math.max(1, arc.length)}, 1fr);">
+              ${arc.map((item, i) => `
+                <button type="button" class="arc-ch-btn ${i === safeArcIdx ? 'is-selected' : ''}" data-act="select-arc-ch" data-idx="${i}">
+                  <span class="arc-bar-track">
+                    <span class="arc-bar is-lvl-${item.level}" style="height:${arcHeight(item.level)}px;"></span>
+                  </span>
+                  <span class="arc-ch-label">${escHtml(item.short)}</span>
+                </button>
+              `).join('')}
+            </div>
+            ${activeArc && activeCh ? `
+              <div class="arc-readout-plain">
+                <div class="row-between">
+                  <span class="m-micro" style="font-weight:700;color:var(--ink-primary);">${escHtml(activeCh.title)}</span>
+                  <span class="m-label">${escHtml(activeArc.label)}</span>
+                </div>
+                <p class="m-body" style="font-size:13px;color:var(--ink-secondary);">${escHtml(activeArc.note)}</p>
+                <div class="row-between">
+                  <span class="m-mono" style="color:var(--ink-muted);">${escHtml(activeCh.timeRange)}</span>
+                  <button type="button" class="text-action-btn is-accent" data-act="jump-chapter" data-chid="${activeCh.id}">대화 그래프 보기 →</button>
+                </div>
+              </div>
+            ` : ''}
+          </section>
+
+          <section class="editorial-card is-flush" aria-label="세부 항목">
+            <div class="accordion-row">
+              <button type="button" class="accordion-trigger" data-act="toggle-report-section" data-sec="intent" aria-expanded="${sec.intent}">
+                <div class="accordion-trigger-meta">
+                  <span class="accordion-title">내 의도와 [추정] 인상 대조</span>
+                  <span class="accordion-sub">${escHtml(conv.intentText)}</span>
+                </div>
+                <span class="accordion-chevron">${sec.intent ? ICONS.chevronUp : ICONS.chevronDown}</span>
+              </button>
+              ${sec.intent ? `
+                <div class="accordion-body">
+                  <div class="stack-xs">
+                    <span class="detail-label">내가 적은 당시 의도</span>
+                    <span class="detail-value is-strong">${escHtml(conv.intentText)}</span>
+                  </div>
+                  <div class="stack-xs">
+                    <span class="detail-label">[추정] 상대에게 들렸을 인상</span>
+                    <span class="detail-value" style="color:var(--ink-secondary);">${escHtml(rep.perceivedImpact)}</span>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="accordion-row">
+              <button type="button" class="accordion-trigger" data-act="toggle-report-section" data-sec="export" aria-expanded="${sec.export}">
+                <div class="accordion-trigger-meta">
+                  <span class="accordion-title">문헌 근거 · 내보내기</span>
+                  <span class="accordion-sub">문헌 ${sources.length}건 · 복사 · JSON</span>
+                </div>
+                <span class="accordion-chevron">${sec.export ? ICONS.chevronUp : ICONS.chevronDown}</span>
+              </button>
+              ${sec.export ? `
+                <div class="accordion-body">
+                  <div class="stack-xs" style="gap: 3px;">
+                    ${sources.map(src => `<span class="m-micro" style="color:var(--ink-secondary);">${escHtml(src)}</span>`).join('')}
+                    ${conv.corpusSource ? `<span class="m-micro" style="color:var(--ink-muted);padding-top:4px;">데이터 출처: ${escHtml(conv.corpusSource)}</span>` : ''}
+                  </div>
+                  <div class="row-center" style="gap: 8px;">
+                    <button type="button" class="btn-outline-pill" data-act="copy-report">${ICONS.copy} 복사</button>
+                    <button type="button" class="btn-outline-pill" data-act="open-json" data-tab="report">${ICONS.code} JSON</button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          </section>
+
+          <div class="stack-xs" style="gap: 6px; padding-top: 2px;">
+            <button type="button" class="btn-primary-pill" data-act="go-root" data-screen="reports">전체 리포트 보관함 보기</button>
+            <button type="button" class="quiet-link-btn" data-act="set-review-mode" data-mode="flow">대화 그래프 다시 보기</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function viewReview() {
+    const conv = activeConv();
+    const sc = activeScene(conv);
+    const mode = state.reviewMode || 'flow';
+
+    const subBar = `
+      <div class="underline-subbar">
+        <div class="underline-tabs" role="tablist" aria-label="복기 보기 방식">
+          <button type="button" class="underline-tab ${mode === 'flow' ? 'is-active' : ''}" data-act="set-review-mode" data-mode="flow">흐름도</button>
+          <button type="button" class="underline-tab ${mode === 'report' ? 'is-active' : ''}" data-act="set-review-mode" data-mode="report">리포트</button>
+        </div>
+        ${mode === 'flow'
+          ? `<span id="v2-top-status" class="m-micro tnum" style="align-self:center;color:var(--ink-muted);font-weight:700;white-space:nowrap;">${escHtml(getV2StatusLabel(sc, state.deckPage))}</span>`
+          : `<button type="button" class="text-action-btn is-accent" data-act="scroll-to-problems">문제 지점 ${conv.scenes.length}곳 ↓</button>`}
+      </div>
+    `;
+
+    if (mode === 'report') {
+      return `<div class="app-view">${subBar}${viewReviewReport(conv)}</div>`;
+    }
+    return `<div class="app-view">${subBar}${viewReviewFlow(conv, sc)}</div>`;
+  }
+
+  function renderRootHeader() {
+    if (state.screen === 'reports') {
+      return `
+        <header class="compact-bar">
+          <span class="compact-bar-title">리포트</span>
+          ${themeGhostBtn()}
+        </header>
+      `;
+    }
+    return `
+      <header class="compact-bar">
+        <button type="button" class="compact-brand-btn" data-act="go-root" data-screen="splash" aria-label="처음 화면">MITRA</button>
+        ${themeGhostBtn()}
+      </header>
+    `;
+  }
+
+  function renderReviewHeader() {
+    const conv = activeConv();
+    const pct = getProgressPct();
+    return `
+      <header class="compact-bar is-flow">
+        <button type="button" class="ghost-icon-btn" data-act="flow-back" aria-label="뒤로">${ICONS.back}</button>
+        <div class="compact-flow-center">
+          <span class="compact-flow-title">${escHtml(conv.label)}</span>
+        </div>
+        <span class="compact-step-meta" style="padding-right:4px;">${conv.duration}</span>
+      </header>
+      <div class="compact-progress-track" aria-hidden="true">
+        <div id="review-progress-fill" class="compact-progress-fill" style="width:${pct}%;"></div>
+      </div>
+    `;
+  }
+
+  function renderJsonDrawer() {
+    const conv = activeConv();
+    let title = '전송 비식별 JSON';
+    let note = '원본 음성(audio)과 실명 맵 키는 전송 데이터에서 제외됩니다.';
+    let content = buildServerPayload(conv);
+    if (state.jsonTab === 'report') {
+      title = '대화 종합 리포트 JSON';
+      note = '원본 음성(audio)과 실명 없이 요약된 로컬 복기 리포트입니다.';
+      content = buildReportPayload(conv);
+    } else if (state.jsonTab === 'all-reports') {
+      title = '전체 리포트 요약 JSON';
+      note = '저장된 모든 대화 리포트의 핵심 요약과 실측 지표입니다.';
+      content = state.conversations.map(buildReportPayload);
+    }
+    return `
+      <div class="json-drawer-backdrop" data-act="close-json-bg">
+        <div class="json-drawer" role="dialog" aria-label="JSON 보기">
+          <div class="row-between" style="padding:14px 16px;border-bottom:1px solid var(--border-soft);">
+            <span class="m-section-title" style="font-size:15px;">${title}</span>
+            <button type="button" class="ghost-icon-btn" data-act="close-json" aria-label="닫기">${ICONS.close}</button>
+          </div>
+          <div style="padding:10px 16px;background:var(--bg-accent-soft);font-size:12px;font-weight:600;color:var(--accent-forest);">${note}</div>
+          <pre class="json-pre">${escHtml(JSON.stringify(content, null, 2))}</pre>
+        </div>
+      </div>
+    `;
+  }
+
+  function render() {
+    document.body.setAttribute('data-theme', state.theme);
+    const root = document.getElementById('mitra-shell');
+
+    const prevPages = root.querySelectorAll('.v2-deck-page');
+    if (prevPages.length === 3) {
+      lastDeckScrollTops = Array.from(prevPages).map(el => el.scrollTop);
+    }
+
+    const isRoot = state.screen === 'home' || state.screen === 'reports';
+    let header = '';
+    let body = '';
+    if (state.screen === 'splash') body = viewSplash();
+    else if (state.screen === 'home') { header = renderRootHeader(); body = viewHome(); }
+    else if (state.screen === 'reports') { header = renderRootHeader(); body = viewReports(); }
+    else if (state.screen === 'verify') { header = renderReviewHeader(); body = viewVerify(); }
+    else { header = renderReviewHeader(); body = viewReview(); }
+
+    root.innerHTML = `
+      <div class="app-stage">
+        <section class="mitra-app-shell" aria-label="MITRA 앱">
+          <div class="mitra-app-root">
+            ${header}
+            ${body}
+            ${isRoot ? `
+              <div class="slim-dock-wrap">
+                <nav class="slim-dock" aria-label="하단 탭">
+                  <button type="button" class="dock-tab ${state.screen === 'home' ? 'is-active' : ''}" data-act="go-root" data-screen="home">${ICONS.home}<span>홈</span></button>
+                  <button type="button" class="dock-tab ${state.screen === 'reports' ? 'is-active' : ''}" data-act="go-root" data-screen="reports">${ICONS.report}<span>리포트</span></button>
+                </nav>
+              </div>
+            ` : ''}
+          </div>
+        </section>
+      </div>
+      ${state.jsonOpen ? renderJsonDrawer() : ''}
+      ${state.toastMsg ? `<div class="app-toast" role="status">${escHtml(state.toastMsg)}</div>` : ''}
+    `;
+
+    const nextPages = root.querySelectorAll('.v2-deck-page');
+    if (nextPages.length === 3) {
+      nextPages.forEach((el, i) => {
+        if (lastDeckScrollTops[i]) el.scrollTop = lastDeckScrollTops[i];
+        el.addEventListener('scroll', () => { lastDeckScrollTops[i] = el.scrollTop; }, { passive: true });
+      });
+    }
+
+    const deckViewport = document.getElementById('deck-viewport');
+    if (deckViewport) {
+      let startX = 0;
+      let startY = 0;
+      deckViewport.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      }, { passive: true });
+      deckViewport.addEventListener('touchend', (e) => {
+        if (state.deckPage === 0 || state.jsonOpen) return;
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+        if (!e.changedTouches || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          if (dx < 0 && state.deckPage === 1) goToDeckPage(2);
+          else if (dx > 0 && state.deckPage > 0) goToDeckPage(state.deckPage - 1);
+        }
+      }, { passive: true });
+    }
+
+    const holdBtn = document.getElementById('hold-reveal-btn');
+    if (holdBtn) {
+      holdBtn.addEventListener('pointerdown', () => { if (!state.deIdRevealed) { state.deIdRevealed = true; render(); } });
+      holdBtn.addEventListener('keydown', (e) => {
+        if ((e.key === ' ' || e.key === 'Enter') && !state.deIdRevealed) { e.preventDefault(); state.deIdRevealed = true; render(); }
+      });
+    }
+
+    const intentBox = document.getElementById('intent-box');
+    if (intentBox) intentBox.addEventListener('input', (e) => { activeConv().intentText = e.target.value; });
+  }
+
+  function releaseReveal() {
+    if (state.deIdRevealed) { state.deIdRevealed = false; render(); }
+  }
+  window.addEventListener('pointerup', releaseReveal);
+  window.addEventListener('pointercancel', releaseReveal);
+  window.addEventListener('blur', releaseReveal);
+  window.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') releaseReveal(); });
+
+  function setDeckEditing(editing, presetText) {
+    state.deckEditing = editing;
+    state.deckSaveNotice = '';
+    const quoteView = document.getElementById('deck-friend-view');
+    const editorWrap = document.getElementById('deck-editor-wrap');
+    const textarea = document.getElementById('deck-personal-input');
+    const notice = document.getElementById('deck-save-notice');
+    const toggleBtn = document.querySelector('[data-act="deck-toggle-edit"]');
+    if (quoteView) quoteView.classList.toggle('is-hidden', editing);
+    if (editorWrap) editorWrap.classList.toggle('is-hidden', !editing);
+    if (toggleBtn) toggleBtn.textContent = editing ? '닫기' : '고치기';
+    if (notice) notice.classList.add('is-hidden');
+    if (editing && textarea) {
+      textarea.value = typeof presetText === 'string' ? presetText : getScenePersonalScript(activeScene());
+      textarea.focus();
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const target = e.target.closest('[data-act]');
+    if (!target) return;
+    const act = target.dataset.act;
+
+    if (act === 'go-root') {
+      state.deckEditing = false;
+      state.screen = target.dataset.screen;
+      render();
+    } else if (act === 'toggle-theme') {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      render();
+    } else if (act === 'open-conv') {
+      openConversation(target.dataset.id, undefined, 'home');
+    } else if (act === 'open-conv-report') {
+      openConversation(target.dataset.id, 'report', 'reports');
+    } else if (act === 'toggle-corpus') {
+      state.corpusOpen = !state.corpusOpen;
+      render();
+    } else if (act === 'corpus-topic') {
+      state.corpusTopicFilter = target.dataset.val || '전체';
+      render();
+    } else if (act === 'report-list-filter') {
+      state.reportListFilter = target.dataset.val || 'showcase';
+      render();
+    } else if (act === 'flow-back') {
+      state.deckEditing = false;
+      state.screen = state.returnScreen || 'home';
+      render();
+    } else if (act === 'toggle-verify-details') {
+      state.verifyDetailsOpen = !state.verifyDetailsOpen;
+      render();
+    } else if (act === 'toggle-verify-all') {
+      state.verifyShowAll = !state.verifyShowAll;
+      render();
+    } else if (act === 'fix-speaker') {
+      const conv = activeConv();
+      const uid = target.dataset.uid;
+      conv.speakerFixedIds[uid] = !conv.speakerFixedIds[uid];
+      render();
+    } else if (act === 'finish-verify') {
+      const conv = activeConv();
+      if (conv.status === 'needs_verify') {
+        conv.status = 'ready';
+        conv.statusDetail = `${conv.duration} · ${conv.chapters.length}장 · 문제 지점 ${conv.scenes.length}곳`;
+      }
+      state.deIdRevealed = false;
+      state.reviewMode = 'flow';
+      state.deckPage = 0;
+      lastDeckScrollTops = [0, 0, 0];
+      state.screen = 'review';
+      render();
+    } else if (act === 'set-review-mode') {
+      state.reviewMode = target.dataset.mode || 'flow';
+      state.deckEditing = false;
+      if (state.reviewMode === 'flow') {
+        state.deckPage = 0;
+        lastDeckScrollTops[1] = 0;
+        lastDeckScrollTops[2] = 0;
+      }
+      render();
+    } else if (act === 'open-inline-report') {
+      const conv = activeConv();
+      const sc = activeScene(conv);
+      const ta = document.getElementById('deck-personal-input');
+      const edited = state.deckEditing && ta ? ta.value.trim() : '';
+      if (edited) {
+        state.graphPersonalByScene[sc.id] = edited;
+        saveGraphPersonalScripts(state.graphPersonalByScene);
+        bumpWeeklyReviewCount(conv, sc.id);
+      }
+      state.deckEditing = false;
+      state.reviewMode = 'report';
+      render();
+    } else if (act === 'v2-open-problem') {
+      const conv = activeConv();
+      const idx = Number(target.dataset.idx) || 0;
+      const sc = conv.scenes[idx];
+      if (!sc) return;
+      markProblemVisited(conv.id, sc.id);
+      updateVisitedDOM(conv);
+      populateV2Problem(conv, idx);
+      goToDeckPage(1, true);
+    } else if (act === 'scroll-to-problems') {
+      const el = document.getElementById('report-problems-section');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (act === 'jump-problem-from-report') {
+      const conv = activeConv();
+      const idx = Number(target.dataset.idx) || 0;
+      const sc = conv.scenes[idx];
+      if (sc) markProblemVisited(conv.id, sc.id);
+      state.sceneIdx = Math.max(0, Math.min(idx, conv.scenes.length - 1));
+      state.deckPage = 1;
+      state.deckEditing = false;
+      state.deckSaveNotice = '';
+      state.reviewMode = 'flow';
+      render();
+    } else if (act === 'deck-prev') {
+      if (state.deckPage > 0) goToDeckPage(state.deckPage - 1);
+    } else if (act === 'deck-next') {
+      if (state.deckPage === 1) goToDeckPage(2);
+      else if (state.deckPage === 2) goToDeckPage(0);
+    } else if (act === 'deck-toggle-edit') {
+      setDeckEditing(!state.deckEditing);
+    } else if (act === 'deck-cancel-edit') {
+      setDeckEditing(false);
+    } else if (act === 'deck-reset-edit') {
+      const sc = activeScene();
+      const ta = document.getElementById('deck-personal-input');
+      if (ta) ta.value = (sc.graph && sc.graph.friendlyScript) || getSceneStandardScript(sc);
+    } else if (act === 'deck-save-edit') {
+      const conv = activeConv();
+      const sc = activeScene(conv);
+      const ta = document.getElementById('deck-personal-input');
+      const notice = document.getElementById('deck-save-notice');
+      const val = (ta ? ta.value : '').trim();
+      if (!val) {
+        state.deckSaveNotice = '문장을 한 줄 이상 입력해 주세요.';
+        if (notice) {
+          notice.textContent = state.deckSaveNotice;
+          notice.classList.remove('is-hidden');
+        }
+        return;
+      }
+      state.graphPersonalByScene[sc.id] = val;
+      saveGraphPersonalScripts(state.graphPersonalByScene);
+      bumpWeeklyReviewCount(conv, sc.id);
+      const quoteView = document.getElementById('deck-friend-view');
+      if (quoteView) quoteView.textContent = `“${val}”`;
+      setDeckEditing(false);
+      state.deckSaveNotice = '저장됨 · 이 지점의 다음 복기와 리포트에 반영됩니다.';
+      if (notice) {
+        notice.textContent = state.deckSaveNotice;
+        notice.classList.remove('is-hidden');
+      }
+    } else if (act === 'select-arc-ch') {
+      state.selectedArcIdx = Number(target.dataset.idx);
+      render();
+    } else if (act === 'jump-chapter') {
+      const conv = activeConv();
+      const chId = target.dataset.chid;
+      const ch = conv.chapters.find(c => c.id === chId);
+      let foundSceneIdx = 0;
+      if (ch) {
+        const turnWithFork = conv.dialogueTurns.find(t => ch.turnIds.includes(t.id) && typeof t.sceneIdx === 'number');
+        if (turnWithFork) foundSceneIdx = turnWithFork.sceneIdx;
+      }
+      state.sceneIdx = foundSceneIdx;
+      state.deckPage = 0;
+      state.deckEditing = false;
+      state.deckSaveNotice = '';
+      state.reviewMode = 'flow';
+      render();
+    } else if (act === 'toggle-report-section') {
+      const key = target.dataset.sec;
+      if (key && Object.prototype.hasOwnProperty.call(state.reportSections, key)) {
+        state.reportSections[key] = !state.reportSections[key];
+        render();
+      }
+    } else if (act === 'copy-report') {
+      copyReportSummary(activeConv());
+    } else if (act === 'rhythm-prev') {
+      if (state.rhythmWeekIdx < state.weeklyRhythm.length - 1) {
+        state.rhythmWeekIdx += 1;
+        state.selectedRhythmDayIdx = 4;
+        render();
+      }
+    } else if (act === 'rhythm-next') {
+      if (state.rhythmWeekIdx > 0) {
+        state.rhythmWeekIdx -= 1;
+        state.selectedRhythmDayIdx = 3;
+        render();
+      }
+    } else if (act === 'select-rhythm-day') {
+      state.selectedRhythmDayIdx = Number(target.dataset.idx);
+      render();
+    } else if (act === 'open-json') {
+      state.jsonTab = target.dataset.tab || 'payload';
+      state.jsonOpen = true;
+      render();
+    } else if (act === 'close-json') {
+      state.jsonOpen = false;
+      render();
+    } else if (act === 'close-json-bg') {
+      if (e.target === target) { state.jsonOpen = false; render(); }
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.jsonOpen) {
+      state.jsonOpen = false;
+      render();
+      return;
+    }
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+    if (state.screen === 'review' && state.reviewMode === 'flow' && !state.jsonOpen && state.deckPage > 0) {
+      if (e.key === 'ArrowLeft') goToDeckPage(state.deckPage - 1);
+      else if (e.key === 'ArrowRight' && state.deckPage === 1) goToDeckPage(2);
+    }
+  });
+
+  render();
+})();
