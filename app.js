@@ -51,6 +51,10 @@
     try { return localStorage.getItem('mitra_theme') === 'dark' ? 'dark' : 'light'; } catch (_) { return 'light'; }
   }
 
+  // 840px 이상이면 그래프와 상세를 나란히 둔다 (Android 의 expanded 너비 기준)
+  const wideQuery = window.matchMedia('(min-width: 840px)');
+  function isWide() { return wideQuery.matches; }
+
   const state = {
     screen: 'splash',          // 'splash' | 'home' | 'reports' | 'verify' | 'review'
     returnScreen: 'home',      // 'home' | 'reports'
@@ -483,10 +487,11 @@
     if (state.jsonOpen) { closeJson(); return; }
     if (state.screen === 'review' && state.reviewMode === 'flow' && state.deckPage === 2) { goToDeckPage(1); return; }
     if (state.screen === 'review' && state.reviewMode === 'flow' && state.deckPage === 1) {
-      if (state.deckOrigin !== 'report') { goToDeckPage(0); return; }
+      if (state.deckOrigin !== 'report' && !isWide()) { goToDeckPage(0); return; }
       state.deckPage = 0;
       state.deckEditing = false;
-      state.reviewMode = 'report';
+      if (state.deckOrigin === 'report') state.reviewMode = 'report';
+      else state.screen = state.returnScreen || 'home';
     } else if (state.screen === 'verify' && state.verifyFrom === 'report') {
       state.verifyFrom = null;
       state.reviewMode = 'report';
@@ -588,7 +593,7 @@
     const quoteView = document.getElementById('deck-friend-view');
     const saveNotice = document.getElementById('deck-save-notice');
 
-    if (titleEl) titleEl.innerHTML = `이 지점에서 적용할<br/>원칙 ${principles.length}가지`;
+    if (titleEl) titleEl.innerHTML = `이 지점에서 적용할 원칙 ${principles.length}가지`;
     if (anchorEl) {
       anchorEl.textContent = anchorLine;
       anchorEl.classList.toggle('is-look', !isBlocked(sc));
@@ -606,6 +611,8 @@
     }
     if (tipEl) tipEl.textContent = g.actionTips || '';
     if (subEl) subEl.textContent = g.structureLine || sc.suggestLabel;
+    const saidEl = document.getElementById('v2-said-quote');
+    if (saidEl) saidEl.innerHTML = renderRedHighlightedQuote(sc.mineText, g.highlightPhrase);
     if (stdLabelEl) stdLabelEl.textContent = g.standardLabel || '차분한 표현';
     if (stdQuoteEl) stdQuoteEl.textContent = `“${standardText}”`;
     if (perLabelEl) perLabelEl.textContent = g.personalLabel || '내 말투 표현';
@@ -626,7 +633,35 @@
   }
 
   function syncDeckInert() {
-    document.querySelectorAll('.v2-deck-page').forEach((el, i) => { el.inert = i !== state.deckPage; });
+    document.querySelectorAll('.v2-deck-page').forEach((el, i) => { el.inert = i !== state.deckPage && !(i === 0 && isWide()); });
+    const shell = document.getElementById('flow-shell');
+    if (shell) shell.dataset.page = state.deckPage;
+    document.querySelectorAll('#graphPage .v2-problem-card').forEach((el, i) => {
+      const on = isWide() && state.deckPage > 0 && i === state.sceneIdx;
+      el.classList.toggle('is-current', on);
+      if (on) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current');
+    });
+  }
+
+  // 넓은 화면에서는 그래프가 늘 보이므로, 표현 예시 다음은 '다음 지점'이다
+  function afterExamples() {
+    const conv = activeConv();
+    if (!isWide()) return { label: '그래프 ↺', name: '대화 그래프로 돌아가기', go: () => goToDeckPage(0) };
+    const map = getVisitedMap(conv.id);
+    const next = conv.scenes.findIndex(s => !map[s.id]);
+    if (next < 0) return { label: '리포트 →', name: '대화 리포트 보기', go: () => { state.reviewMode = 'report'; state.deckPage = 0; render(); } };
+    return { label: '다음 지점 →', name: `${pointName(conv)} ${next + 1} 보기`, go: () => openProblem(next) };
+  }
+
+  function openProblem(idx) {
+    const conv = activeConv();
+    state.deckOrigin = 'graph';
+    populateV2Problem(conv, idx);
+    markProblemVisited(conv.id, conv.scenes[idx].id);
+    updateVisitedDOM(conv);
+    goToDeckPage(1, true);
+    const card = document.getElementById(`problem-${idx + 1}`);
+    if (isWide() && card) card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   function goToDeckPage(targetPage, animateSheen = true) {
@@ -681,9 +716,11 @@
       if (detailBar) detailBar.classList.remove('is-hidden');
 
       const isPrinciples = target === 1;
+      const after = afterExamples();
+      if (nextTextGraph) nextTextGraph.textContent = after.label;
       if (dotPrinciples) dotPrinciples.classList.toggle('is-active', isPrinciples);
       if (dotExamples) dotExamples.classList.toggle('is-active', !isPrinciples);
-      if (hint) hint.textContent = isPrinciples ? '다음: 구체적인 표현 예시' : '대화 그래프로 돌아가기';
+      if (hint) hint.textContent = isPrinciples ? '다음: 구체적인 표현 예시' : after.name;
       if (prevBtn) {
         prevBtn.disabled = false;
         prevBtn.setAttribute('aria-label', isPrinciples ? '대화 그래프로 돌아가기' : '적용할 원칙으로 돌아가기');
@@ -691,7 +728,7 @@
       if (nextIconArrow) nextIconArrow.classList.toggle('is-hidden', !isPrinciples);
       if (nextTextGraph) nextTextGraph.classList.toggle('is-hidden', isPrinciples);
       if (nextBtn) {
-        nextBtn.setAttribute('aria-label', isPrinciples ? '구체적인 표현 예시 보기' : '대화 그래프로 돌아가기');
+        nextBtn.setAttribute('aria-label', isPrinciples ? '구체적인 표현 예시 보기' : after.name);
       }
     }
     focusDeckPage();
@@ -760,10 +797,10 @@
 
     return `
       <div class="app-view">
-        <div class="app-scroll-area has-slim-dock">
-          <div class="screen-pad" style="gap: 24px; padding-top: 16px;">
+        <div class="app-scroll-area">
+          <div class="screen-pad pane-grid is-home">
             ${hero ? `
-              <section class="editorial-card" style="padding: 22px 20px 20px; gap: 14px;" aria-label="오늘 돌아볼 대화">
+              <section class="editorial-card hero-card" aria-label="오늘 돌아볼 대화">
                 <div class="row-between">
                   <span class="m-label-accent">${isReviewDone(hero) ? '오늘 복기 완료 ✓' : '오늘 돌아볼 대화'}</span>
                   <span class="m-micro tnum" style="color: var(--ink-muted);">${fmtWhen(hero.recordedAt)} · ${fmtLength(hero.duration)}</span>
@@ -779,6 +816,7 @@
               </section>
             ` : ''}
 
+            <div class="pane-col">
             <section class="stack-xs" style="gap: 8px;" aria-label="지난 대화">
               <div class="row-between" style="padding: 0 2px;">
                 <h2 class="m-section-title" style="color: var(--ink-secondary); font-weight: 600;">지난 대화</h2>
@@ -808,7 +846,7 @@
               <section class="stack-xs" style="gap: 8px;" aria-label="실제 대화 데이터셋">
                 <button type="button" class="accordion-trigger" style="padding: 12px 2px; border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft);" data-act="toggle-corpus" aria-expanded="${state.corpusOpen}">
                   <div class="accordion-trigger-meta">
-                    <span class="accordion-title" style="font-size: 13px; color: var(--ink-secondary);">실제 대화 데이터셋 · ${corpusAll.length}건</span>
+                    <span class="accordion-title" style="font-size: 0.875rem; color: var(--ink-secondary);">실제 대화 데이터셋 · ${corpusAll.length}건</span>
                     <span class="accordion-sub">비식별 한국어 일상 대화 코퍼스</span>
                   </div>
                   <span class="accordion-chevron">${state.corpusOpen ? ICONS.chevronUp : ICONS.chevronDown}</span>
@@ -837,6 +875,7 @@
                 ` : ''}
               </section>
             ` : ''}
+            </div>
           </div>
         </div>
       </div>
@@ -861,13 +900,15 @@
       countLabel: '최근 4건 중 3건'
     };
     const savedCustomCount = getTotalSavedCustomCount();
+    const rhythmOpen = state.rhythmOpen === undefined ? isWide() : state.rhythmOpen;
     const showcase = state.conversations.filter(c => !c.isCorpus);
     const listConvs = state.reportListFilter === 'all' ? state.conversations : showcase;
 
     return `
       <div class="app-view">
-        <div class="app-scroll-area has-slim-dock">
-          <div class="screen-pad" style="gap: 14px; padding-top: 12px;">
+        <div class="app-scroll-area">
+          <div class="screen-pad pane-grid">
+            <div class="pane-col">
             <section class="insight-grid" aria-label="복기 요약">
               <div class="insight-card is-sand">
                 <div class="stack-xs">
@@ -896,7 +937,15 @@
             </section>
 
             ${week ? `
-              <section class="editorial-card" style="gap: 12px;" aria-label="주간 복기 리듬">
+              <section class="editorial-card is-flush" aria-label="주간 복기 리듬">
+                <button type="button" class="accordion-trigger" data-act="toggle-rhythm" aria-expanded="${rhythmOpen}">
+                  <div class="accordion-trigger-meta">
+                    <span class="accordion-title">요일별 복기</span>
+                    <span class="accordion-sub">${escHtml(currentWeek.avgLabel)}</span>
+                  </div>
+                  <span class="accordion-chevron">${rhythmOpen ? ICONS.chevronUp : ICONS.chevronDown}</span>
+                </button>
+                ${rhythmOpen ? `<div class="rhythm-body">
                 <div class="week-switcher">
                   <button type="button" class="ghost-icon-btn" data-act="rhythm-prev" aria-label="이전 주" ${!canPrev ? 'disabled' : ''}>${ICONS.chevronLeft}</button>
                   <div class="stack-xs" style="align-items:center;gap:0;">
@@ -931,8 +980,10 @@
                     <span class="m-mono" style="color:var(--accent-forest);font-weight:700;white-space:nowrap;">${selectedDay.count}회</span>
                   </div>
                 ` : ''}
+                </div>` : ''}
               </section>
             ` : ''}
+            </div>
 
             <section class="stack-xs" style="gap: 8px;" aria-label="대화별 종합 리포트">
               <div class="filter-bar-plain">
@@ -977,7 +1028,7 @@
     return `
       <div class="app-view">
         <div class="app-scroll-area">
-          <div class="screen-pad" style="gap: 16px;">
+          <div class="screen-pad is-single">
             <section class="editorial-card is-flush" aria-label="비식별 보호 상태">
               <div class="accordion-row" style="border-bottom: 0;">
                 <button type="button" class="accordion-trigger" data-act="toggle-verify-details" aria-expanded="${state.verifyDetailsOpen}">
@@ -989,11 +1040,11 @@
                 </button>
                 ${state.verifyDetailsOpen ? `
                   <div class="accordion-body">
-                    <div class="row-between" style="padding-top: 8px; border-top: 1px solid var(--border-soft); font-size: 12px;">
+                    <div class="row-between" style="padding-top: 8px; border-top: 1px solid var(--border-soft); font-size: 0.8125rem;">
                       <span style="color: var(--ink-muted);">폰 보관</span>
                       <span style="font-weight: 600;">원본 음성 · 실명 맵</span>
                     </div>
-                    <div class="row-between" style="font-size: 12px;">
+                    <div class="row-between" style="font-size: 0.8125rem;">
                       <span style="color: var(--accent-forest); font-weight: 600;">분석 요청</span>
                       <span style="color: var(--accent-forest); font-weight: 600;">비식별 텍스트만</span>
                     </div>
@@ -1133,6 +1184,7 @@
     const totalProblems = conv.scenes.length;
     const place = (conv.scenes[0] && conv.scenes[0].graph && conv.scenes[0].graph.scenePlace) || conv.relation;
     const { nodes, endLabel } = buildV2GraphNodes(conv);
+    const after = afterExamples();
     const anchorLine = anchorLineFor(sc);
 
     const connKind = n => n.kind === 'problem' && !isBlocked(conv.scenes[n.sceneIdx]) ? 'paper' : n.kind;
@@ -1170,7 +1222,7 @@
     }).join('');
 
     return `
-      <div class="v2-flow-shell">
+      <div id="flow-shell" class="v2-flow-shell" data-page="${page}">
         <div id="deck-viewport" class="v2-deck-viewport">
           <div id="deck-turn-sheen" class="v2-turn-sheen" aria-hidden="true"></div>
 
@@ -1190,7 +1242,7 @@
             <!-- SCREEN 2: 선택한 지점의 적용 원칙 -->
             <section id="principlesPage" class="v2-deck-page" aria-label="선택한 지점의 적용할 원칙">
               <div class="v2-page-head">
-                <h2 id="v2-principles-title" class="v2-page-title">이 지점에서 적용할<br/>원칙 ${principles.length}가지</h2>
+                <h2 id="v2-principles-title" class="v2-page-title">이 지점에서 적용할 원칙 ${principles.length}가지</h2>
                 <p id="v2-anchor-quote" class="v2-anchor-note${isBlocked(sc) ? '' : ' is-look'}">${escHtml(anchorLine)}</p>
                 <p id="v2-reason" class="v2-reason">왜 골랐나 [추정] · ${escHtml(g.takeawayNote || '')}</p>
               </div>
@@ -1209,10 +1261,14 @@
             <!-- SCREEN 3: 선택한 지점의 구체적인 표현 예시 -->
             <section id="examplesPage" class="v2-deck-page" aria-label="선택한 지점의 구체적인 표현 예시">
               <div class="v2-page-head">
-                <h2 class="v2-page-title">이렇게 말해 보면<br/>어떨까요</h2>
+                <h2 class="v2-page-title">이렇게 말해 보면 어떨까요</h2>
                 <p id="v2-examples-sub" class="v2-page-sub">${escHtml(g.structureLine || sc.suggestLabel)}</p>
               </div>
               <div class="v2-page-content is-centered v2-stack-gap">
+                <div class="v2-said">
+                  <span class="v2-card-kicker">내가 한 말</span>
+                  <p id="v2-said-quote" class="v2-card-quote">${renderRedHighlightedQuote(sc.mineText, g.highlightPhrase)}</p>
+                </div>
                 <article class="v2-paper-card">
                   <div class="v2-card-row">
                     <span id="v2-standard-label" class="v2-card-kicker">${escHtml(g.standardLabel || '차분한 표현')}</span>
@@ -1248,6 +1304,11 @@
                 </div>
               </div>
             </section>
+
+            <div class="v2-detail-empty">
+              <p>표시된 발화를 고르면<br/>원칙과 표현 예시가 여기에 나와요.</p>
+              <button type="button" class="v2-text-btn is-solid" data-act="v2-open-problem" data-idx="0">첫 지점 보기</button>
+            </div>
           </div>
         </div>
 
@@ -1274,13 +1335,13 @@
                 <span id="dot-principles" class="v2-sub-dot${isPrinciples ? ' is-active' : ''}"></span>
                 <span id="dot-examples" class="v2-sub-dot${!isPrinciples ? ' is-active' : ''}"></span>
               </div>
-              <span id="deck-next-hint" class="v2-next-hint">${isPrinciples ? '다음: 구체적인 표현 예시' : '대화 그래프로 돌아가기'}</span>
+              <span id="deck-next-hint" class="v2-next-hint">${isPrinciples ? '다음: 구체적인 표현 예시' : after.name}</span>
             </div>
-            <button id="deck-next-btn" type="button" class="v2-nav-arrow is-primary" data-act="deck-next" aria-label="${isPrinciples ? '구체적인 표현 예시 보기' : '대화 그래프로 돌아가기'}">
+            <button id="deck-next-btn" type="button" class="v2-nav-arrow is-primary" data-act="deck-next" aria-label="${isPrinciples ? '구체적인 표현 예시 보기' : after.name}">
               <svg id="next-icon-arrow" class="${isPrinciples ? '' : 'is-hidden'}" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <span id="next-text-graph" class="${isPrinciples ? 'is-hidden' : ''}">그래프 ↺</span>
+              <span id="next-text-graph" class="${isPrinciples ? 'is-hidden' : ''}">${after.label}</span>
             </button>
           </div>
         </footer>
@@ -1300,12 +1361,14 @@
     const activeCh = activeArc ? conv.chapters.find(c => c.id === activeArc.chId) : null;
     const sources = getSourceList(conv);
     const arcHeight = (lvl) => lvl === 3 ? 62 : (lvl === 2 ? 42 : 24);
-    const sec = state.reportSections || { intent: false, export: false };
+    const sec = state.reportSections || {};
     const savedCustom = getSavedCustomForConv(conv);
+    const arcOpen = sec.arc === undefined ? isWide() : sec.arc;
 
     return `
       <div class="app-scroll-area">
-        <div class="screen-pad" style="gap: 14px; padding-bottom: 24px;">
+        <div class="screen-pad pane-grid">
+          <div class="pane-col">
           <section class="editorial-card" style="gap: 12px;" aria-label="대화 종합 요약">
             <div class="row-between">
               <span class="m-label-accent">종합 리포트</span>
@@ -1314,7 +1377,7 @@
             <h2 class="report-headline">${escHtml(rep.headline)}</h2>
             <p class="m-body" style="color: var(--ink-secondary);">${escHtml(rep.summary)}</p>
             ${conv.speakerChanged ? `<p class="m-micro" style="color: var(--ink-secondary);">화자 지정이 바뀌었어요. 발화 균형과 요약은 다시 분석해야 정확해요.</p>` : `<div class="stack-xs" style="gap: 6px; padding-top: 2px;">
-              <div class="row-between" style="font-size: 12px; color: var(--ink-secondary);">
+              <div class="row-between" style="font-size: 0.8125rem; color: var(--ink-secondary);">
                 <span>발화 균형 · 나 ${rep.speakingShare.mePct}%</span>
                 <span>상대 ${rep.speakingShare.otherPct}%</span>
               </div>
@@ -1364,13 +1427,15 @@
             </div>
           </section>
 
+          </div>
+          <div class="pane-col">
           <section class="editorial-card" style="gap: 14px;" aria-label="핵심 피드백">
             <h3 class="m-section-title">잘 이어진 점</h3>
             <div class="stack-sm" style="gap: 10px;">
               ${(rep.strengths || []).map(st => `
                 <div class="strength-row">
                   <span class="m-mono" style="color: var(--accent-forest); font-weight: 600;">${escHtml(st.at)}</span>
-                  <p class="m-body" style="font-size: 13px;">${escHtml(st.text)}</p>
+                  <p class="m-body" style="font-size: 0.875rem;">${escHtml(st.text)}</p>
                 </div>
               `).join('')}
             </div>
@@ -1386,11 +1451,16 @@
             </div>
           </section>
 
-          <section class="editorial-card" style="gap: 12px;" aria-label="구간별 대화 흐름">
-            <div class="row-between">
-              <h3 class="m-section-title">구간별 흐름</h3>
-              <span class="m-label" style="font-weight: 500;">막대 탭해 보기</span>
-            </div>
+          <section class="editorial-card is-flush" aria-label="세부 항목">
+            <div class="accordion-row">
+              <button type="button" class="accordion-trigger" data-act="toggle-report-section" data-sec="arc" aria-expanded="${arcOpen}">
+                <div class="accordion-trigger-meta">
+                  <span class="accordion-title">구간별 흐름</span>
+                  <span class="accordion-sub">${activeCh ? escHtml(activeCh.title) : ''}</span>
+                </div>
+                <span class="accordion-chevron">${arcOpen ? ICONS.chevronUp : ICONS.chevronDown}</span>
+              </button>
+              ${arcOpen ? `<div class="accordion-body" style="gap: 12px;">
             <div class="arc-bars" style="grid-template-columns: repeat(${Math.max(1, arc.length)}, 1fr);">
               ${arc.map((item, i) => `
                 <button type="button" class="arc-ch-btn ${i === safeArcIdx ? 'is-selected' : ''}" data-act="select-arc-ch" data-idx="${i}">
@@ -1407,7 +1477,7 @@
                   <span class="m-micro" style="font-weight:700;color:var(--ink-primary);">${escHtml(activeCh.title)}</span>
                   <span class="m-label">${escHtml(activeArc.label)}</span>
                 </div>
-                <p class="m-body" style="font-size:13px;color:var(--ink-secondary);">${escHtml(activeArc.note)}</p>
+                <p class="m-body" style="font-size: 0.875rem;color:var(--ink-secondary);">${escHtml(activeArc.note)}</p>
                 <div class="row-between">
                   <span class="m-mono" style="color:var(--ink-muted);">${escHtml(activeCh.timeRange)}</span>
                   ${conv.dialogueTurns.some(t => activeCh.turnIds.includes(t.id) && typeof t.sceneIdx === 'number')
@@ -1416,9 +1486,9 @@
                 </div>
               </div>
             ` : ''}
-          </section>
+              </div>` : ''}
+            </div>
 
-          <section class="editorial-card is-flush" aria-label="세부 항목">
             <div class="accordion-row">
               <button type="button" class="accordion-trigger" data-act="toggle-report-section" data-sec="intent" aria-expanded="${sec.intent}">
                 <div class="accordion-trigger-meta">
@@ -1467,6 +1537,7 @@
           <div class="stack-xs" style="gap: 6px; padding-top: 2px;">
             <button type="button" class="btn-primary-pill" data-act="go-root" data-screen="reports">전체 리포트 보관함 보기</button>
             <button type="button" class="quiet-link-btn" data-act="set-review-mode" data-mode="flow">대화 그래프 다시 보기</button>
+          </div>
           </div>
         </div>
       </div>
@@ -1551,10 +1622,10 @@
       <div class="json-drawer-backdrop" data-act="close-json-bg">
         <div class="json-drawer" role="dialog" aria-modal="true" aria-label="JSON 보기">
           <div class="row-between" style="padding:14px 16px;border-bottom:1px solid var(--border-soft);">
-            <span class="m-section-title" style="font-size:15px;">${title}</span>
+            <span class="m-section-title" style="font-size: 1rem;">${title}</span>
             <button type="button" class="ghost-icon-btn" data-act="close-json" aria-label="닫기">${ICONS.close}</button>
           </div>
-          <div style="padding:10px 16px;background:var(--bg-accent-soft);font-size:12px;font-weight:600;color:var(--accent-forest);">${note}</div>
+          <div style="padding:10px 16px;background:var(--bg-accent-soft);font-size: 0.8125rem;font-weight:600;color:var(--accent-forest);">${note}</div>
           <pre class="json-pre">${escHtml(JSON.stringify(content, null, 2))}</pre>
         </div>
       </div>
@@ -1587,6 +1658,8 @@
 
   function render() {
     document.body.setAttribute('data-theme', state.theme);
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.content = state.theme === 'dark' ? '#141413' : '#F7F6F4';
     const root = document.getElementById('mitra-shell');
     const prevArea = root.querySelector('.app-scroll-area');
     const prevFilter = root.querySelector('.filter-scroll');
@@ -1608,21 +1681,24 @@
     else if (state.screen === 'verify') { header = renderReviewHeader(); body = viewVerify(); }
     else { header = renderReviewHeader(); body = viewReview(); }
 
+    const tabOn = isRoot ? state.screen : (state.returnScreen === 'reports' ? 'reports' : 'home');
+    const navTab = (screen, icon, label) => `
+      <button type="button" class="dock-tab ${tabOn === screen ? 'is-active' : ''}" data-act="go-root" data-screen="${screen}"${state.screen === screen ? ' aria-current="page"' : ''}>
+        <span class="dock-icon">${icon}</span><span>${label}</span>
+      </button>`;
     root.innerHTML = `
       <div class="app-stage">
-        <section class="mitra-app-shell" aria-label="MITRA 앱">
-          <div class="mitra-app-root">
+        <section class="mitra-app-shell${state.screen === 'splash' ? ' is-splash' : ''}${isRoot ? '' : ' is-sub'}" aria-label="MITRA 앱">
+          <div class="app-main">
             ${header}
             ${body}
-            ${isRoot ? `
-              <div class="slim-dock-wrap">
-                <nav class="slim-dock" aria-label="하단 탭">
-                  <button type="button" class="dock-tab ${state.screen === 'home' ? 'is-active' : ''}" data-act="go-root" data-screen="home">${ICONS.home}<span>홈</span></button>
-                  <button type="button" class="dock-tab ${state.screen === 'reports' ? 'is-active' : ''}" data-act="go-root" data-screen="reports">${ICONS.report}<span>리포트</span></button>
-                </nav>
-              </div>
-            ` : ''}
           </div>
+          ${state.screen === 'splash' ? '' : `
+            <nav class="app-nav" aria-label="주요 화면">
+              ${navTab('home', ICONS.home, '홈')}
+              ${navTab('reports', ICONS.report, '리포트')}
+            </nav>
+          `}
         </section>
       </div>
       ${state.jsonOpen ? renderJsonDrawer() : ''}
@@ -1665,13 +1741,17 @@
     if (deckViewport) {
       let startX = 0;
       let startY = 0;
+      let fromEdge = false;
       deckViewport.addEventListener('touchstart', (e) => {
         if (e.touches.length !== 1) return;
+        // 화면 가장자리는 휴대폰의 뒤로 가기 몸짓에 양보한다
+        const x = e.touches[0].clientX;
+        fromEdge = x < 28 || x > window.innerWidth - 28;
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
       }, { passive: true });
       deckViewport.addEventListener('touchend', (e) => {
-        if (state.deckPage === 0 || state.jsonOpen) return;
+        if (fromEdge || isWide() || state.deckPage === 0 || state.jsonOpen) return;
         const tag = document.activeElement && document.activeElement.tagName;
         if (tag === 'TEXTAREA' || tag === 'INPUT') return;
         if (!e.changedTouches || !e.changedTouches.length) return;
@@ -1770,6 +1850,9 @@
       const conv = activeConv();
       conv.speakerAssign[target.dataset.uid] = target.dataset.val;
       render();
+    } else if (act === 'toggle-rhythm') {
+      state.rhythmOpen = target.getAttribute('aria-expanded') !== 'true';
+      render();
     } else if (act === 'recheck-speakers') {
       state.verifyNext = 'report';
       state.verifyFrom = 'report';
@@ -1815,13 +1898,7 @@
     } else if (act === 'v2-open-problem') {
       const conv = activeConv();
       const idx = Number(target.dataset.idx) || 0;
-      const sc = conv.scenes[idx];
-      if (!sc) return;
-      markProblemVisited(conv.id, sc.id);
-      updateVisitedDOM(conv);
-      state.deckOrigin = 'graph';
-      populateV2Problem(conv, idx);
-      goToDeckPage(1, true);
+      if (conv.scenes[idx]) openProblem(idx);
     } else if (act === 'scroll-to-problems') {
       const el = document.getElementById('report-problems-section');
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1842,7 +1919,7 @@
       if (state.deckPage > 0) goToDeckPage(state.deckPage - 1);
     } else if (act === 'deck-next') {
       if (state.deckPage === 1) goToDeckPage(2);
-      else if (state.deckPage === 2) goToDeckPage(0);
+      else if (state.deckPage === 2) afterExamples().go();
     } else if (act === 'deck-toggle-edit') {
       setDeckEditing(!state.deckEditing);
     } else if (act === 'deck-cancel-edit') {
@@ -1903,8 +1980,8 @@
       if (card) { card.scrollIntoView({ block: 'center', inline: 'nearest' }); card.focus({ preventScroll: true }); }
     } else if (act === 'toggle-report-section') {
       const key = target.dataset.sec;
-      if (key && Object.prototype.hasOwnProperty.call(state.reportSections, key)) {
-        state.reportSections[key] = !state.reportSections[key];
+      if (key) {
+        state.reportSections[key] = target.getAttribute('aria-expanded') !== 'true';
         render();
       }
     } else if (act === 'copy-report') {
@@ -1947,6 +2024,9 @@
       else if (e.key === 'ArrowRight' && state.deckPage === 1) goToDeckPage(2);
     }
   });
+
+  // 폴드를 펴거나 창 크기를 바꾸면 보던 지점을 지킨 채 배치만 바꾼다
+  wideQuery.addEventListener('change', render);
 
   render();
 })();
