@@ -1,0 +1,14 @@
+{
+  "name": "mitra-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MITRA interactive mobile UI demo",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/data.test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
