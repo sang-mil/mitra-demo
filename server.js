@@ -13,6 +13,8 @@ const STATIC_FILES = {
   '/styles.css': { file: 'styles.css', type: 'text/css; charset=utf-8' },
   '/data.js': { file: 'data.js', type: 'application/javascript; charset=utf-8' },
   '/corpus_data.js': { file: 'corpus_data.js', type: 'application/javascript; charset=utf-8' },
+  '/screens_data.js': { file: 'screens_data.js', type: 'application/javascript; charset=utf-8' },
+  '/paper.webp': { file: 'paper.webp', type: 'image/webp' },
   '/app.js': { file: 'app.js', type: 'application/javascript; charset=utf-8' }
 };
 
